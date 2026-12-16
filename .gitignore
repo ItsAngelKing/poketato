@@ -1,0 +1,7 @@
+# Datos de jugadores (cuentas, sesiones y partidas)
+data/
+# Copia de la versión anterior
+_respaldo_v1/
+
+# Configuración local del editor
+.claude/

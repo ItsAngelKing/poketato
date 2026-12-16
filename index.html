@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b110e" />
+  <meta name="description" content="Poketato: supervivencia Pokémon con equipo propio, evoluciones, gacha y arenas aleatorias." />
+  <title>POKETATO — Supervivencia Pokémon</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <!-- iOS: se puede añadir a la pantalla de inicio y abrir a pantalla completa -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Poketato" />
+  <meta name="format-detection" content="telephone=no" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&family=DM+Sans:wght@400;500;600;700;800&family=Pixelify+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./css/fx.css" />
+</head>
+<body data-screen="auth" data-view="home">
+
+  <!-- ===================== ACCESO ===================== -->
+  <section class="auth" id="auth" aria-labelledby="auth-heading">
+    <div class="auth-panel">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>POKE<span class="brand-accent">TATO</span></span></div>
+      <p class="eyebrow"><span class="live-dot"></span> SUPERVIVENCIA EN KANTO</p>
+      <h1 id="auth-heading">¡Hola, entrenador!</h1>
+      <p class="auth-copy" id="auth-copy">Escribe tu nombre para entrar. Si es nuevo, crearemos tu perfil al momento.</p>
+
+      <form class="auth-form" id="auth-form" novalidate>
+        <div class="field">
+          <label for="auth-username">Nombre de entrenador</label>
+          <input id="auth-username" name="username" type="text" maxlength="20" autocomplete="username" required placeholder="Ej.: Ash_Kanto" spellcheck="false" />
+          <small class="field-hint" id="name-hint">3–20 caracteres: letras, números o guion bajo.</small>
+        </div>
+        <div class="field" id="code-field" hidden>
+          <label for="auth-code">Código de configuración</label>
+          <input id="auth-code" name="code" type="text" maxlength="12" autocomplete="one-time-code" placeholder="Ej.: K7M2QX" spellcheck="false" />
+          <small class="field-hint" id="code-hint">Te lo da el administrador al restablecer tu contraseña.</small>
+        </div>
+        <div class="field">
+          <label for="auth-password">Contraseña</label>
+          <div class="password-field">
+            <input id="auth-password" name="password" type="password" minlength="8" autocomplete="current-password" required placeholder="Mínimo 8 caracteres" />
+            <button class="password-toggle" id="password-toggle" type="button" aria-label="Mostrar contraseña" aria-pressed="false">Ver</button>
+          </div>
+        </div>
+        <div class="field" id="confirm-field" hidden>
+          <label for="auth-confirm">Repite la contraseña</label>
+          <input id="auth-confirm" name="confirm" type="password" minlength="8" autocomplete="new-password" placeholder="Igual que la anterior" />
+        </div>
+        <p class="auth-feedback" id="auth-feedback" role="alert" aria-live="polite"></p>
+        <button class="btn btn-primary btn-xl auth-submit" id="auth-submit" type="submit"><span>Continuar</span><b aria-hidden="true">→</b></button>
+      </form>
+
+      <div class="server-notice" id="server-notice" hidden>
+        <b>Abre el juego desde el servidor</b>
+        <p>Las cuentas y partidas se guardan en el servidor de Poketato. Arráncalo con <code>iniciar-servidor.bat</code> y entra en <code>http://localhost:8080</code>.</p>
+      </div>
+
+      <div class="auth-divider"><span>o</span></div>
+      <button class="btn btn-ghost btn-block" id="guest-button" type="button">Jugar como invitado <small>(sin cuenta)</small></button>
+      <p class="auth-note">☁ Con cuenta, tu progreso se guarda en el servidor y puedes seguir desde cualquier dispositivo. Como invitado solo se guarda en este equipo. ¿Olvidaste la contraseña? Pide al administrador que la restablezca.</p>
+    </div>
+    <div class="auth-art" aria-hidden="true">
+      <div class="auth-orbit orbit-outer"></div>
+      <div class="auth-orbit orbit-inner"></div>
+      <div class="auth-pokeball"><i></i></div>
+      <div class="auth-party" id="auth-party"></div>
+      <span class="auth-art-label">151 POKÉMON · 3 ARENAS · ∞ OLEADAS</span>
+    </div>
+  </section>
+
+  <!-- ===================== APLICACIÓN ===================== -->
+  <div class="app" id="app">
+    <header class="topbar">
+      <button class="brand brand-button" data-view="home" aria-label="Ir al inicio"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span>POKE<span class="brand-accent">TATO</span></span></button>
+      <nav class="nav" id="nav" aria-label="Menú principal">
+        <button class="nav-link" data-view="home"><span class="nav-icon" aria-hidden="true">⌂</span><span>Inicio</span></button>
+        <button class="nav-link" data-view="play"><span class="nav-icon" aria-hidden="true">▶</span><span>Jugar</span></button>
+        <button class="nav-link" data-view="team"><span class="nav-icon" aria-hidden="true">✳</span><span>Equipo</span></button>
+        <button class="nav-link" data-view="gacha"><span class="nav-icon" aria-hidden="true">✦</span><span>Gacha</span><i class="nav-badge" id="gacha-badge" hidden></i></button>
+        <button class="nav-link" data-view="progress"><span class="nav-icon" aria-hidden="true">▦</span><span>Progreso</span><i class="nav-badge" id="progress-badge" hidden></i></button>
+        <button class="nav-link" data-view="settings"><span class="nav-icon" aria-hidden="true">⚙</span><span>Ajustes</span></button>
+        <button class="nav-link nav-admin" data-view="admin" id="admin-nav" hidden><span class="nav-icon" aria-hidden="true">◆</span><span>Admin</span></button>
+      </nav>
+      <div class="topbar-right">
+        <button class="sync-status" id="sync-status" type="button" hidden></button>
+        <div class="wallet" title="Fichas: se ganan jugando y se usan en el Gacha"><span class="coin-icon" aria-hidden="true">✦</span><strong id="coin-count">0</strong><span class="sr-only">fichas</span></div>
+        <button class="icon-button" id="help-button" aria-label="Cómo jugar" title="Cómo jugar">?</button>
+        <button class="icon-button" id="sound-toggle" aria-label="Sonido activado" title="Sonido">♫</button>
+        <div class="account">
+          <button class="account-button" id="account-button" aria-haspopup="true" aria-expanded="false"><span class="avatar" id="avatar">A</span><span class="account-name"><strong id="current-account">—</strong><small id="account-role">Entrenador</small></span></button>
+          <div class="account-menu" id="account-menu" hidden>
+            <button data-view="settings">Ajustes</button>
+            <button data-view="progress">Mi progreso</button>
+            <button id="logout-button" class="danger-text">Cerrar sesión</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="views">
+      <!-- ---------- INICIO ---------- -->
+      <section class="view" id="view-home" data-view-panel="home">
+        <div class="hero" id="hero">
+          <div class="hero-tiles terrain" id="hero-tiles" aria-hidden="true"></div>
+          <div class="hero-shade" aria-hidden="true"></div>
+          <div class="hero-content">
+            <p class="eyebrow eyebrow-light"><span class="live-dot"></span> <span id="hero-greeting">BIENVENIDO</span></p>
+            <h1>¿Listo para la<br />siguiente <span>oleada?</span></h1>
+            <p class="hero-copy">Muévete, esquiva y deja que tu equipo combata solo. Sube de nivel, elige mejoras y sobrevive.</p>
+            <div class="hero-actions">
+              <button class="btn btn-primary btn-xl" id="quick-play"><span class="btn-icon" aria-hidden="true">▶</span><span>Jugar ahora</span></button>
+              <button class="btn btn-light" data-view="play">Cambiar modo</button>
+            </div>
+            <p class="hero-meta" id="hero-meta">Reto · Normal</p>
+          </div>
+          <div class="hero-party" id="hero-party" aria-label="Tu equipo"></div>
+        </div>
+
+        <div class="stat-row" id="home-stats"></div>
+
+        <div class="home-grid">
+          <article class="card daily-card" id="daily-card">
+            <div class="card-head"><span class="card-icon" aria-hidden="true">☀</span><div><p class="eyebrow">RECOMPENSA DIARIA</p><h3 id="daily-title">Fichas gratis</h3></div></div>
+            <p id="daily-copy">Vuelve cada día para recoger fichas.</p>
+            <button class="btn btn-primary" id="daily-button">Recoger</button>
+          </article>
+          <article class="card goal-card">
+            <div class="card-head"><span class="card-icon" aria-hidden="true">⚑</span><div><p class="eyebrow">PRÓXIMO LOGRO</p><h3 id="goal-title">—</h3></div></div>
+            <p id="goal-copy">—</p>
+            <div class="progress-bar"><i id="goal-fill"></i></div>
+            <p class="small-meta" id="goal-meta"></p>
+          </article>
+          <article class="card tip-card">
+            <div class="card-head"><span class="card-icon" aria-hidden="true">✳</span><div><p class="eyebrow">CONSEJO</p><h3>¿Sabías que…?</h3></div></div>
+            <p id="tip-copy">—</p>
+            <button class="btn btn-ghost btn-small" id="tip-next">Otro consejo</button>
+          </article>
+        </div>
+
+        <div class="shortcut-row">
+          <button class="shortcut" data-view="team"><span class="shortcut-icon" aria-hidden="true">✳</span><span><strong>Organiza tu equipo</strong><small id="shortcut-team">6 de 6 Pokémon elegidos</small></span><b aria-hidden="true">→</b></button>
+          <button class="shortcut" data-view="gacha"><span class="shortcut-icon" aria-hidden="true">✦</span><span><strong>Consigue Pokémon nuevos</strong><small id="shortcut-gacha">Invocar cuesta 120 fichas</small></span><b aria-hidden="true">→</b></button>
+          <button class="shortcut" data-view="progress"><span class="shortcut-icon" aria-hidden="true">▦</span><span><strong>Pokédex y logros</strong><small id="shortcut-dex">6 / 151 registrados</small></span><b aria-hidden="true">→</b></button>
+        </div>
+      </section>
+
+      <!-- ---------- PREPARAR PARTIDA ---------- -->
+      <section class="view" id="view-play" data-view-panel="play">
+        <div class="view-head"><div><p class="eyebrow">PREPARA LA PARTIDA</p><h1>Elige cómo <span>jugar.</span></h1><p>Tres pasos y a la arena. Tus elecciones se recuerdan para la próxima vez.</p></div></div>
+
+        <div class="setup">
+          <div class="setup-step">
+            <h2><span class="step-number">1</span> Modo de juego</h2>
+            <div class="choice-grid" id="mode-choices" role="radiogroup" aria-label="Modo de juego"></div>
+          </div>
+          <div class="setup-step">
+            <h2><span class="step-number">2</span> Dificultad</h2>
+            <div class="choice-grid choice-grid-3" id="difficulty-choices" role="radiogroup" aria-label="Dificultad"></div>
+          </div>
+          <div class="setup-step">
+            <h2><span class="step-number">3</span> Tu equipo <button class="link-button" data-view="team">Editar equipo →</button></h2>
+            <div class="setup-team" id="setup-team"></div>
+            <div class="synergy" id="setup-synergy"></div>
+          </div>
+        </div>
+
+        <div class="launch-bar">
+          <div class="launch-summary" id="launch-summary">Reto · Normal · 6 Pokémon</div>
+          <button class="btn btn-primary btn-xl" id="start-button"><span class="btn-icon" aria-hidden="true">▶</span><span>Empezar partida</span></button>
+        </div>
+
+        <div class="controls-help">
+          <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>↑</kbd><kbd>↓</kbd><kbd>→</kbd><span>Moverte</span></div>
+          <div><kbd>Espacio</kbd><span>Impulso (esquiva)</span></div>
+          <div><kbd>P</kbd> / <kbd>Esc</kbd><span>Pausa</span></div>
+          <div><span class="touch-icon" aria-hidden="true">☝</span><span>En móvil: arrastra un dedo para moverte; toca con otro dedo (o ⚡) para el impulso</span></div>
+        </div>
+      </section>
+
+      <!-- ---------- EQUIPO ---------- -->
+      <section class="view" id="view-team" data-view-panel="team">
+        <div class="view-head">
+          <div><p class="eyebrow">TU FORMACIÓN</p><h1>Equipo <span>activo.</span></h1><p>Tu equipo decide qué líneas salen en la tienda de la partida. Empiezas cada partida solo con el <b>primero</b>; el resto lo compras con MP, y dos iguales se fusionan en su evolución.<span class="fx-drop-tip tip-mouse">✥ Con el ratón: arrastra de tu caja a un hueco, entre huecos para reordenar, o de vuelta a la caja para quitarlo.</span><span class="fx-drop-tip tip-touch">✥ Mantén pulsado un Pokémon y arrástralo a un hueco, entre huecos para reordenar, o a la caja para quitarlo.</span></p></div>
+          <div class="view-head-actions"><button class="btn btn-light" id="auto-team">✳ Equipo recomendado</button></div>
+        </div>
+        <div class="team-board">
+          <div class="team-slots" id="team-slots"></div>
+          <div class="synergy" id="team-synergy"></div>
+        </div>
+
+        <section class="training card" aria-labelledby="training-title">
+          <div class="training-head">
+            <div><h2 id="training-title">Entrenamiento <span>de líneas</span></h2><p>Mejora para siempre el <b>daño</b> de una línea evolutiva entera: entrenar a Charmander también mejora a Charmeleon y Charizard. Las líneas de tu equipo salen primero.</p></div>
+            <span class="training-wallet">✦ <b id="training-coins">0</b> fichas</span>
+          </div>
+          <div class="training-grid" id="training-grid"></div>
+        </section>
+
+        <div class="collection-toolbar">
+          <h2>Tu caja <span class="count-pill" id="collection-count">6</span></h2>
+          <label class="search-box"><span aria-hidden="true">⌕</span><input id="pokemon-search" type="search" placeholder="Buscar por nombre o número" autocomplete="off" /></label>
+          <select id="type-filter" aria-label="Filtrar por tipo"><option value="">Todos los tipos</option></select>
+          <select id="sort-select" aria-label="Ordenar">
+            <option value="number">Ordenar: N.º</option>
+            <option value="level">Ordenar: Nivel</option>
+            <option value="rarity">Ordenar: Rareza</option>
+            <option value="power">Ordenar: Poder</option>
+            <option value="name">Ordenar: Nombre</option>
+          </select>
+        </div>
+        <div class="collection-grid" id="collection-grid"></div>
+        <p class="empty-state" id="collection-empty" hidden>No hay Pokémon que coincidan con la búsqueda.</p>
+      </section>
+
+      <!-- ---------- GACHA ---------- -->
+      <section class="view" id="view-gacha" data-view-panel="gacha">
+        <div class="view-head"><div><p class="eyebrow">CENTRO DE INVESTIGACIÓN</p><h1>Invoca <span>Pokémon.</span></h1><p>Cada invocación te da un Pokémon que todavía no tienes. ¡Nunca repites!</p></div></div>
+        <div class="gacha-layout">
+          <div class="gacha-machine card">
+            <div class="gacha-art" id="gacha-art" aria-hidden="true">
+              <div class="gacha-spark spark-a">✦</div><div class="gacha-spark spark-b">✳</div><div class="gacha-spark spark-c">✦</div>
+              <div class="gacha-ball"><div class="ball-shine"></div><div class="ball-button"></div></div>
+              <div class="gacha-shadow"></div>
+            </div>
+            <p class="gacha-balance">Tienes <b id="gacha-coins">0</b> fichas</p>
+            <div class="gacha-buttons">
+              <button class="btn btn-primary btn-xl" id="gacha-one"><span>Invocar ×1</span><b><span class="coin-icon">✦</span> <span id="gacha-one-cost">120</span></b></button>
+              <button class="btn btn-dark btn-xl" id="gacha-five"><span>Invocar ×5</span><b><span class="coin-icon">✦</span> <span id="gacha-five-cost">540</span></b></button>
+            </div>
+            <p class="small-meta" id="gacha-hint">Gana fichas superando oleadas y completando logros.</p>
+          </div>
+          <div class="gacha-side">
+            <div class="card">
+              <h3>Probabilidades</h3>
+              <div class="odds" id="gacha-odds"></div>
+              <p class="small-meta">Si ya tienes todos los de una rareza, sale otra disponible.</p>
+            </div>
+            <div class="card">
+              <h3>Últimos hallazgos</h3>
+              <div class="recent-pulls" id="recent-pulls"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- PROGRESO ---------- -->
+      <section class="view" id="view-progress" data-view-panel="progress">
+        <div class="view-head"><div><p class="eyebrow">REGISTRO DE CAMPO</p><h1>Tu <span>progreso.</span></h1><p>Estadísticas, logros con recompensa y la Pokédex completa.</p></div></div>
+        <div class="stat-row stat-row-wide" id="progress-stats"></div>
+        <div class="progress-layout">
+          <div>
+            <h2 class="section-title">Logros <span class="count-pill" id="achievement-count">0/0</span></h2>
+            <div class="achievement-list" id="achievement-list"></div>
+          </div>
+          <div>
+            <h2 class="section-title">Pokédex <span class="count-pill" id="dex-count">6/151</span></h2>
+            <div class="dex-grid" id="dex-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------- AJUSTES ---------- -->
+      <section class="view" id="view-settings" data-view-panel="settings">
+        <div class="view-head"><div><p class="eyebrow">PREFERENCIAS</p><h1>Ajustes <span>generales.</span></h1><p>Los cambios se guardan automáticamente.</p></div></div>
+        <div class="settings-groups">
+          <fieldset class="settings-group">
+            <legend>Partida</legend>
+            <label class="setting-row"><span class="setting-copy"><b>Dificultad</b><small>Afecta la vida, velocidad y daño de los rivales.</small></span><select id="set-difficulty"></select></label>
+          </fieldset>
+          <fieldset class="settings-group">
+            <legend>Sonido</legend>
+            <label class="setting-row"><span class="setting-copy"><b>Efectos de sonido</b><small>Golpes, monedas, subidas de nivel…</small></span><input class="switch" id="set-sound" type="checkbox" /></label>
+            <label class="setting-row"><span class="setting-copy"><b>Volumen</b><small id="volume-label">60 %</small></span><input id="set-volume" type="range" min="0" max="100" step="5" /></label>
+          </fieldset>
+          <fieldset class="settings-group">
+            <legend>Visual</legend>
+            <label class="setting-row"><span class="setting-copy"><b>Detalles del escenario</b><small>Flores, conchas, cristales y elementos pequeños.</small></span><input class="switch" id="set-effects" type="checkbox" /></label>
+            <label class="setting-row"><span class="setting-copy"><b>Números de daño</b><small>Muestra el daño sobre los rivales.</small></span><input class="switch" id="set-damage" type="checkbox" /></label>
+            <label class="setting-row"><span class="setting-copy"><b>Mostrar FPS</b><small>Muestra los fotogramas por segundo durante la partida.</small></span><input class="switch" id="set-fps" type="checkbox" /></label>
+            <label class="setting-row"><span class="setting-copy"><b>Temblor de pantalla</b><small>Al recibir golpes o derrotar jefes.</small></span><input class="switch" id="set-shake" type="checkbox" /></label>
+          </fieldset>
+          <fieldset class="settings-group">
+            <legend>Controles</legend>
+            <label class="setting-row"><span class="setting-copy"><b>Controles táctiles</b><small>Botón de impulso y guía de arrastre en pantalla.</small></span><select id="set-touch"><option value="auto">Automático</option><option value="on">Siempre</option><option value="off">Nunca</option></select></label>
+            <label class="setting-row" id="haptics-row"><span class="setting-copy"><b>Vibración</b><small>Al recibir golpes, hacer impulsos o ver un jefe (solo Android).</small></span><input class="switch" id="set-haptics" type="checkbox" /></label>
+          </fieldset>
+          <fieldset class="settings-group">
+            <legend>Datos y cuenta</legend>
+            <div class="setting-row"><span class="setting-copy"><b>Copia de seguridad</b><small>Descarga tu progreso o recupéralo desde un archivo.</small></span><span class="setting-actions"><button class="btn btn-light btn-small" id="export-button">Exportar</button><label class="btn btn-light btn-small file-button">Importar<input id="import-input" type="file" accept="application/json,.json" /></label></span></div>
+            <div class="setting-row" id="password-row"><span class="setting-copy"><b>Contraseña</b><small>Cambia la contraseña de tu cuenta.</small></span><button class="btn btn-light btn-small" id="change-password">Cambiar</button></div>
+            <div class="setting-row"><span class="setting-copy"><b>Reiniciar progreso</b><small>Borra del servidor los Pokémon, fichas y logros de esta cuenta.</small></span><button class="btn btn-danger btn-small" id="reset-button">Reiniciar</button></div>
+          </fieldset>
+        </div>
+      </section>
+
+      <!-- ---------- ADMIN ---------- -->
+      <section class="view" id="view-admin" data-view-panel="admin">
+        <div class="view-head"><div><p class="eyebrow">CONTROL DE CUENTAS</p><h1>Gestión <span>de usuarios.</span></h1><p>Cambia roles, restablece contraseñas o elimina cuentas de este navegador.</p></div><span class="count-pill count-pill-big"><b id="admin-user-count">0</b> cuentas</span></div>
+        <div class="table-wrap"><table class="user-table"><thead><tr><th>Entrenador</th><th>Grupo</th><th>Progreso</th><th>Acciones</th></tr></thead><tbody id="user-list"></tbody></table></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ===================== PARTIDA ===================== -->
+  <section class="stage" id="stage" hidden aria-label="Arena de combate">
+    <!-- Mundo: terreno, suelo (sombras y objetos), sprites animados y efectos -->
+    <div class="world" id="world">
+      <div class="stage-tiles terrain" id="stage-tiles" aria-hidden="true"></div>
+      <canvas id="ground" aria-hidden="true"></canvas>
+      <div class="sprite-layer" id="sprite-layer" aria-hidden="true"></div>
+      <canvas id="arena" aria-hidden="true"></canvas>
+    </div>
+
+    <div class="fps-counter" id="fps-counter" hidden aria-hidden="true">-- FPS</div>
+    <div class="hud-top">
+      <div class="hud-chip hud-wave"><small>OLEADA</small><b id="hud-wave">1</b><span id="hud-wave-total">/ 20</span></div>
+      <div class="hud-chip"><small>RIVALES</small><b id="hud-enemies">0</b></div>
+      <div class="hud-chip"><small>TIEMPO</small><b id="hud-time">0:00</b></div>
+      <div class="hud-chip hud-mp" title="MP: se gastan en el Centro Pokémon al acabar cada oleada"><small>MP</small><b id="hud-mp">0</b></div>
+      <div class="hud-chip hud-coins"><small>FICHAS</small><b id="hud-coins">0</b></div>
+      <button class="hud-pause" id="pause-button" aria-label="Pausar (P)">Ⅱ</button>
+    </div>
+    <div class="boss-bar" id="boss-bar" hidden><span id="boss-name">JEFE</span><div class="bar"><i id="boss-fill"></i></div></div>
+
+    <div class="hud-bottom">
+      <div class="hud-team" id="hud-team"></div>
+      <div class="hud-bars">
+        <div class="hud-bar hud-hp"><span>PS</span><div class="bar"><i id="hp-fill"></i></div><b id="hp-text">100/100</b></div>
+        <div class="hud-bar hud-xp"><span>OLEADA</span><div class="bar"><i id="xp-fill"></i></div><b id="dash-text" class="dash-ready">IMPULSO ✓</b></div>
+      </div>
+    </div>
+
+    <button class="dash-button" id="dash-button" aria-label="Impulso" hidden>⚡</button>
+    <div class="joystick" id="joystick" hidden><i id="joystick-knob"></i></div>
+    <div class="touch-hint" id="touch-hint" hidden>Arrastra el dedo para moverte</div>
+    <div class="banner" id="banner" aria-live="polite"></div>
+
+    <div class="overlay" id="pause-overlay" hidden>
+      <div class="overlay-card">
+        <p class="eyebrow">PARTIDA EN PAUSA</p>
+        <h2>Pausa</h2>
+        <div class="pause-stats" id="pause-stats"></div>
+        <div class="pause-toggles">
+          <label><input type="checkbox" id="pause-sound" /> Sonido</label>
+          <label><input type="checkbox" id="pause-damage" /> Números de daño</label>
+        </div>
+        <div class="overlay-actions">
+          <button class="btn btn-primary btn-xl" id="resume-button">Continuar ▶</button>
+          <button class="btn btn-light" id="abandon-button">Abandonar partida</button>
+        </div>
+        <p class="small-meta">Si abandonas, conservas las fichas ganadas en las oleadas superadas.</p>
+      </div>
+    </div>
+
+    <!-- Centro Pokémon: aparece al terminar cada oleada (el juego queda en pausa) -->
+    <div class="overlay shop-overlay" id="shop-overlay" hidden>
+      <div class="shop">
+        <header class="shop-head">
+          <div>
+            <p class="eyebrow" id="shop-kicker">OLEADA 1 SUPERADA</p>
+            <h2>Centro Pokémon</h2>
+            <p class="shop-sub" id="shop-sub">Gasta tus MP en mejorar a tu equipo antes de la siguiente oleada.</p>
+          </div>
+          <div class="shop-wallet"><small>TUS MP</small><b id="shop-mp">0</b><span id="shop-earned">+0 esta oleada</span></div>
+        </header>
+        <div class="shop-tabs" role="tablist">
+          <button class="shop-tab active" data-shop-tab="team" role="tab" aria-selected="true">✳ Pokémon</button>
+          <button class="shop-tab" data-shop-tab="trainer" role="tab" aria-selected="false">♥ Entrenador</button>
+        </div>
+        <div class="shop-body">
+          <div class="shop-grid" id="shop-team"></div>
+          <div class="shop-grid shop-trainer" id="shop-trainer" hidden></div>
+        </div>
+        <footer class="shop-foot">
+          <button class="btn btn-light" id="potion-button">✚ Poción</button>
+          <p class="shop-next" id="shop-next">Siguiente: oleada 2</p>
+          <button class="btn btn-primary btn-xl" id="next-wave-button">Siguiente oleada ▶</button>
+        </footer>
+      </div>
+    </div>
+
+    <div class="overlay" id="result-overlay" hidden>
+      <div class="overlay-card overlay-wide result-card">
+        <span class="result-icon" id="result-icon">✦</span>
+        <p class="eyebrow" id="result-kicker">RETO COMPLETADO</p>
+        <h2 id="result-title">¡Victoria!</h2>
+        <div class="result-stats" id="result-stats"></div>
+        <h3 class="result-subtitle">Tu equipo</h3>
+        <div class="result-team" id="result-team"></div>
+        <div class="result-unlocks" id="result-unlocks"></div>
+        <div class="overlay-actions">
+          <button class="btn btn-primary btn-xl" id="again-button">↻ Jugar otra vez</button>
+          <button class="btn btn-light" id="menu-button">Volver al menú</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="overlay countdown" id="countdown" hidden><b id="countdown-number">3</b></div>
+  </section>
+
+  <!-- ===================== VENTANAS ===================== -->
+  <div class="modal" id="help-modal" hidden role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="modal-card help-card">
+      <button class="modal-close" data-close aria-label="Cerrar">×</button>
+      <p class="eyebrow">GUÍA RÁPIDA · <span id="help-step-label">1 / 4</span></p>
+      <div class="help-steps" id="help-steps">
+        <div class="help-step"><span class="help-icon">✥</span><h2 id="help-title">Muévete y esquiva</h2><p>Usa <kbd>WASD</kbd> o las flechas. En el móvil, arrastra el dedo por la arena: aparece un joystick donde lo apoyes. <b>Tu equipo ataca solo</b>: tú solo tienes que sobrevivir.</p></div>
+        <div class="help-step" hidden><span class="help-icon">»</span><h2>Haz un impulso</h2><p>Pulsa <kbd>Espacio</kbd> (en el móvil, el botón ⚡ o un toque con otro dedo) para salir disparado y atravesar enemigos sin recibir daño. Se recarga en unos segundos.</p></div>
+        <div class="help-step" hidden><span class="help-icon">⇧</span><h2>Mejora con MP</h2><p>Los rivales sueltan <b>esferas de MP</b>. Al acabar cada oleada la partida se pausa y entras al <b>Centro Pokémon</b>: gasta MP en el Poder, la Velocidad y la Técnica de cada Pokémon. Los comunes son baratos de mejorar; los raros, caros. Cada 5 oleadas llega un <b>jefe</b>.</p></div>
+        <div class="help-step" hidden><span class="help-icon">✦</span><h2>Crece entre partidas</h2><p>Ganas <b>fichas</b> para invocar Pokémon en el Gacha. Tu equipo gana <b>experiencia permanente</b> y puede <b>evolucionar</b>. ¡Completa la Pokédex!</p></div>
+      </div>
+      <div class="help-dots" id="help-dots"></div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="help-prev">← Atrás</button>
+        <button class="btn btn-primary" id="help-next">Siguiente →</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="pokemon-modal" hidden role="dialog" aria-modal="true" aria-labelledby="pm-name">
+    <div class="modal-card pokemon-card">
+      <button class="modal-close" data-close aria-label="Cerrar">×</button>
+      <div class="pm-top">
+        <div class="pm-sprite" id="pm-sprite"></div>
+        <div class="pm-info">
+          <p class="eyebrow" id="pm-number">N.º 001</p>
+          <h2 id="pm-name">Bulbasaur</h2>
+          <div class="pm-tags" id="pm-tags"></div>
+        </div>
+      </div>
+      <div class="pm-level"><span id="pm-level">Nivel 1</span><div class="progress-bar"><i id="pm-xp"></i></div><small id="pm-xp-text">0 / 20 EXP</small></div>
+      <dl class="pm-stats" id="pm-stats"></dl>
+      <div class="pm-matchups" id="pm-matchups"></div>
+      <div class="pm-train" id="pm-train"></div>
+      <div class="pm-evolve" id="pm-evolve"></div>
+      <div class="modal-actions"><button class="btn btn-primary btn-block" id="pm-team-button">Añadir al equipo</button></div>
+    </div>
+  </div>
+
+  <div class="modal" id="reveal-modal" hidden role="dialog" aria-modal="true" aria-labelledby="reveal-title">
+    <div class="modal-card reveal-card" id="reveal-card">
+      <p class="eyebrow" id="reveal-kicker">NUEVO REGISTRO</p>
+      <h2 id="reveal-title">¡Nuevo Pokémon!</h2>
+      <div class="reveal-grid" id="reveal-grid"></div>
+      <div class="modal-actions">
+        <button class="btn btn-primary btn-block" id="reveal-confirm">¡Genial!</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal" id="confirm-modal" hidden role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-card confirm-card">
+      <h2 id="confirm-title">¿Seguro?</h2>
+      <p id="confirm-copy"></p>
+      <div class="confirm-extra" id="confirm-extra"></div>
+      <p class="auth-feedback" id="confirm-feedback" role="alert"></p>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="confirm-cancel">Cancelar</button>
+        <button class="btn btn-danger" id="confirm-ok">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toast-stack" role="status" aria-live="polite"></div>
+
+  <script src="./js/data.js"></script>
+  <script src="./js/store.js"></script>
+  <script src="./js/audio.js"></script>
+  <script src="./js/ui.js"></script>
+  <script src="./js/engine.js"></script>
+  <script src="./js/fx.js"></script>
+  <script src="./js/main.js"></script>
+</body>
+</html>
