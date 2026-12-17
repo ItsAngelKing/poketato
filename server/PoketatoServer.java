@@ -59,7 +59,7 @@ public class PoketatoServer {
     static final String COOKIE = "poketato_session";
     static final int MAX_FAILS = 10;
     static final long FAIL_WINDOW_MS = 15 * 60 * 1000;
-    static final Set<String> HIDDEN_DIRS = Set.of("data", "server", "_respaldo_v1");
+    static final Set<String> HIDDEN_DIRS = Set.of("data", "server", "tools", "_respaldo_v1");
 
     static final SecureRandom RNG = new SecureRandom();
     static final Object LOCK = new Object();
@@ -615,6 +615,8 @@ public class PoketatoServer {
         if (n.endsWith(".png")) return "image/png";
         if (n.endsWith(".jpg") || n.endsWith(".jpeg")) return "image/jpeg";
         if (n.endsWith(".webp")) return "image/webp";
+        if (n.endsWith(".gif")) return "image/gif";
+        if (n.endsWith(".ogg")) return "audio/ogg";
         if (n.endsWith(".ico")) return "image/x-icon";
         if (n.endsWith(".woff2")) return "font/woff2";
         return "application/octet-stream";

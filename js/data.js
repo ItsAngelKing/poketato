@@ -59,10 +59,12 @@ const RARITIES = {
 
 /* Sprites de la partida: pixel art animado de Pokémon Negro/Blanco (los de Showdown
    eran modelos 3D renderizados), con la imagen fija de la misma generación de reserva. */
-const SPRITE_BASE = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon';
+const ASSET_BASE = './assets/pokemon';   // local: el juego funciona sin internet
 const SPRITES = {
-  anim: id => `${SPRITE_BASE}/versions/generation-v/black-white/animated/${id}.gif`,
-  still: id => `${SPRITE_BASE}/versions/generation-v/black-white/${id}.png`
+  menu: id => `${ASSET_BASE}/menu/${id}.png`,
+  anim: id => `${ASSET_BASE}/anim/${id}.gif`,
+  still: id => `${ASSET_BASE}/still/${id}.png`,
+  cry: id => `${ASSET_BASE}/cries/${id}.ogg`
 };
 
 const TYPE_NAMES = {normal:'Normal',fire:'Fuego',water:'Agua',electric:'Eléctrico',grass:'Planta',ice:'Hielo',fighting:'Lucha',poison:'Veneno',ground:'Tierra',flying:'Volador',psychic:'Psíquico',bug:'Bicho',rock:'Roca',ghost:'Fantasma',dragon:'Dragón',dark:'Siniestro',steel:'Acero',fairy:'Hada'};

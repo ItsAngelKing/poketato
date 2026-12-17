@@ -77,7 +77,7 @@
     try {
       let audio = cries.get(id);
       if (!audio) {
-        audio = new Audio(`https://raw.githubusercontent.com/PokeAPI/cries/main/cries/pokemon/latest/${id}.ogg`);
+        audio = new Audio(SPRITES.cry(id));
         cries.set(id, audio);
       }
       audio.volume = Math.max(0, Math.min(1, (Number(s.volume) || 0) * 0.45));

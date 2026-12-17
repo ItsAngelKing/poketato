@@ -23,7 +23,7 @@ const App = {
    ------------------------------------------------------------------------ */
 const dex = id => POKEDEX[id - 1];
 const pad3 = id => String(id).padStart(3, '0');
-const spriteUrl = id => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
+const spriteUrl = id => SPRITES.menu(id);
 const typeName = type => TYPE_NAMES[type] || type;
 const attackStyle = id => TYPE_ATTACK[dex(id).types[0]] || 'bolt';
 

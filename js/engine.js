@@ -1964,8 +1964,8 @@ const Engine = (() => {
   }
 
   /* ---------------------------------------------------------------- sprites */
-  const stillUrl = id => (typeof SPRITES !== 'undefined' ? SPRITES.still(id) : spriteUrl(id));
-  const animUrl = id => (typeof SPRITES !== 'undefined' ? SPRITES.anim(id) : spriteUrl(id));
+  const stillUrl = id => SPRITES.still(id);
+  const animUrl = id => SPRITES.anim(id);
 
   /* Los sprites son pixel art: se muestran a su tamaño natural EXACTO (escala 1),
      nunca a escalas fraccionarias, que deforman los píxeles. */

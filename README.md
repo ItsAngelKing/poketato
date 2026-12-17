@@ -6,6 +6,14 @@ Supervivencia Pokémon en el navegador. Las cuentas y las partidas se guardan en
 
 Java 17 o superior (`java -version`).
 
+## Sin internet
+
+El juego no descarga nada de internet: sprites, animaciones, gritos y fuentes están en `assets/`. Si falta esa carpeta (por ejemplo, tras clonar el repositorio), descárgala una vez con:
+
+```
+python tools/descargar-recursos.py
+```
+
 ## Jugar en este PC (localhost)
 
 1. Haz doble clic en `iniciar-servidor.bat`.
