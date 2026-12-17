@@ -94,6 +94,7 @@ public class PoketatoServer {
         dataDir = (dataArg != null ? Paths.get(dataArg) : root.resolve("data")).toAbsolutePath().normalize();
         savesDir = dataDir.resolve("saves");
         Files.createDirectories(savesDir);
+        Game.loadDex(root);
         usersFile = dataDir.resolve("users.json");
         sessionsFile = dataDir.resolve("sessions.json");
         users = readMap(usersFile);
@@ -195,10 +196,11 @@ public class PoketatoServer {
             case "POST /auth/password" -> changePassword(ex);
             case "GET /me" -> sendJson(ex, 200, Map.of("user", publicUser(requireUser(ex))));
             case "GET /profile" -> getProfile(ex);
-            case "PUT /profile" -> putProfile(ex);
+            case "PUT /profile" -> throw new ApiError(410, "El progreso ya no se envía desde el navegador: actualiza la página.");
             case "GET /admin/users" -> adminUsers(ex);
             default -> {
-                if (route.startsWith("/admin/users/")) adminAction(ex, method, route.substring("/admin/users/".length()));
+                if (method.equals("POST") && route.startsWith("/game/")) gameAction(ex, route.substring("/game/".length()));
+                else if (route.startsWith("/admin/users/")) adminAction(ex, method, route.substring("/admin/users/".length()));
                 else throw new ApiError(404, "Ruta no encontrada.");
             }
         }
@@ -347,23 +349,12 @@ public class PoketatoServer {
        ====================================================================== */
     static void getProfile(HttpExchange ex) throws IOException {
         String key = requireUser(ex);
-        Path file = saveFile(key);
-        String raw;
-        synchronized (LOCK) { raw = Files.exists(file) ? Files.readString(file) : null; }
-        byte[] out = ("{\"profile\":" + (raw == null ? "null" : raw) + "}").getBytes(StandardCharsets.UTF_8);
-        send(ex, 200, "application/json; charset=utf-8", out);
-    }
-
-    static void putProfile(HttpExchange ex) throws IOException {
-        String key = requireUser(ex);
-        Object profile = body(ex).get("profile");
-        if (!(profile instanceof Map)) throw new ApiError(400, "Falta el progreso que guardar.");
-        String json = Json.write(profile);
+        Map<String, Object> p;
         synchronized (LOCK) {
-            if (user(key) == null) throw new ApiError(401, "La cuenta ya no existe.");
-            writeAtomic(saveFile(key), json);
+            p = loadProfile(key);
+            writeAtomic(saveFile(key), Json.write(p));   // aplica una sola vez las migraciones de formatos antiguos
         }
-        sendJson(ex, 200, Map.of("ok", true, "savedAt", now()));
+        sendJson(ex, 200, Map.of("profile", p));
     }
 
     static Path saveFile(String key) { return savesDir.resolve(key + ".json"); }
@@ -701,6 +692,434 @@ public class PoketatoServer {
 
     static String now() { return Instant.now().toString(); }
     static void log(String message) { System.out.println("  [" + Instant.now().toString().substring(0, 19).replace('T', ' ') + "] " + message); }
+
+    /* ======================================================================
+       Reglas del juego en el servidor (cuentas)
+       El navegador ya no puede escribir su progreso: pide acciones (invocar,
+       entrenar, reclamar…) y el servidor las valida, las aplica y devuelve el
+       perfil. Las partidas se abren y se cierran aquí, y cada oleada superada
+       se comprueba (orden, tiempo mínimo y topes de bajas y fichas).
+       Los números deben coincidir con js/data.js.
+       ====================================================================== */
+    static final class Game {
+        static final int[] STARTERS = {1, 4, 7, 25, 39, 133};
+        static final int TEAM_SIZE = 6, MAX_LEVEL = 30, CHALLENGE_WAVES = 20;
+        static final int GACHA_COST = 120, GACHA_MULTI = 5, GACHA_MULTI_COST = 540, DAILY_REWARD = 80;
+        static final int END_VICTORY = 200, END_PER_WAVE = 4, START_COINS = 300;
+        static final int LINE_MAX = 10, LINE_BASE = 40;
+        static final double FORTUNE_STEP = 0.15;
+        static final int FORTUNE_MAX = 5;
+        static final Map<String, Double> REWARD = Map.of("easy", 0.8, "normal", 1.0, "hard", 1.5);
+        static final Map<String, Integer> WEIGHT = Map.of("common", 55, "uncommon", 28, "rare", 14, "legendary", 3);
+        static final Map<String, Double> RARITY_COST = Map.of("common", 0.7, "uncommon", 0.9, "rare", 1.2, "legendary", 1.6);
+        static final List<String> RARITY_ORDER = List.of("common", "uncommon", "rare", "legendary");
+        static final Map<String, Integer> LEGACY_TRAINER_BASE = Map.of("health", 40, "armor", 70, "regen", 60, "move", 50, "range", 50, "crit", 70, "magnet", 35, "dash", 60, "startMp", 45, "fortune", 90);
+        static final Set<String> BOOL_SETTINGS = Set.of("effects", "sound", "damageNumbers", "showFps", "shake", "haptics");
+
+        /* Pokédex: se lee de js/data.js (una sola fuente de verdad) */
+        static int dexSize;
+        static String[] stage, rarity, type1;
+        static List<List<Integer>> evolvesTo = new ArrayList<>();
+        static int[] evolvesFrom;
+
+        static void loadDex(Path root) throws IOException {
+            String js = Files.readString(root.resolve("js/data.js"));
+            java.util.regex.Matcher m = Pattern.compile("const DEX_RAW = '([^']+)'").matcher(js);
+            if (!m.find()) throw new IllegalStateException("No se encontró DEX_RAW en js/data.js");
+            String[] entries = m.group(1).split(";");
+            dexSize = entries.length;
+            stage = new String[dexSize + 1];
+            rarity = new String[dexSize + 1];
+            type1 = new String[dexSize + 1];
+            evolvesFrom = new int[dexSize + 1];
+            evolvesTo.add(List.of());
+            Map<String, String> stageRarity = Map.of("b", "common", "s", "uncommon", "m", "uncommon", "f", "rare", "l", "legendary");
+            for (int id = 1; id <= dexSize; id++) {
+                String[] parts = entries[id - 1].split("\\|");
+                stage[id] = parts[2];
+                rarity[id] = stageRarity.get(parts[2]);
+                type1[id] = parts[1].split(",")[0];
+                List<Integer> to = id == 133 ? List.of(134, 135, 136) : (parts[2].equals("b") || parts[2].equals("m")) ? List.of(id + 1) : List.of();
+                evolvesTo.add(to);
+            }
+            for (int id = 1; id <= dexSize; id++) for (int t : evolvesTo.get(id)) evolvesFrom[t] = id;
+        }
+
+        static boolean validId(int id) { return id >= 1 && id <= dexSize; }
+        static int evolveLevel(int id) { return stage[id].equals("b") ? 8 : stage[id].equals("m") ? 16 : Integer.MAX_VALUE; }
+        static int lineRoot(int id) { while (evolvesFrom[id] != 0) id = evolvesFrom[id]; return id; }
+        static int lineSize(int root) { int n = 0; List<Integer> q = new ArrayList<>(List.of(root)); while (!q.isEmpty()) { n++; q.addAll(evolvesTo.get(q.remove(0))); } return n; }
+        static long trainingCost(double base, int rank) { return Math.round(base * Math.pow(rank + 1, 1.35) / 5) * 5; }
+        static long lineCost(int root, int rank) { return trainingCost(LINE_BASE * RARITY_COST.get(rarity[root]) * (lineSize(root) > 1 ? 1 : 1.5), rank); }
+        static int xpForLevel(int level) { return 10 + level * 6; }
+        static double waveCoins(int wave) { return Math.min(40, 8 + wave * 1.2); }
+        static int quota(int wave) { int q = 8 + wave * 3 + Math.max(0, wave - 20) * 2; return wave % 5 == 0 ? (int) Math.round(q * 0.6) : q; }
+
+        /* ---------- lectura segura de valores JSON ---------- */
+        static long num(Object v, long fallback) { return v instanceof Number n && Double.isFinite(n.doubleValue()) ? (long) Math.floor(n.doubleValue()) : fallback; }
+        static int clampInt(long v, int lo, int hi) { return (int) Math.max(lo, Math.min(hi, v)); }
+        @SuppressWarnings("unchecked") static Map<String, Object> map(Object v) { return v instanceof Map ? (Map<String, Object>) v : new LinkedHashMap<>(); }
+        static List<Integer> ids(Object v) {
+            List<Integer> out = new ArrayList<>();
+            if (v instanceof Collection<?> c) for (Object o : c) { int id = (int) num(o, -1); if (validId(id) && !out.contains(id)) out.add(id); }
+            return out;
+        }
+        @SuppressWarnings("unchecked") static List<Integer> list(Map<String, Object> p, String key) { return (List<Integer>) p.get(key); }
+        static long coins(Map<String, Object> p) { return (Long) p.get("coins"); }
+        static void addCoins(Map<String, Object> p, long amount) { p.put("coins", Math.max(0, coins(p) + amount)); }
+        static Map<String, Object> stats(Map<String, Object> p) { return map(p.get("stats")); }
+        static long stat(Map<String, Object> p, String key) { return num(stats(p).get(key), 0); }
+        static void addStat(Map<String, Object> p, String key, long amount) { stats(p).put(key, stat(p, key) + amount); }
+        static Map<String, Object> levels(Map<String, Object> p) { return map(p.get("levels")); }
+        static int level(Map<String, Object> p, int id) { return clampInt(num(map(levels(p).get(String.valueOf(id))).get("level"), 1), 1, MAX_LEVEL); }
+        static Map<String, Object> lines(Map<String, Object> p) { return map(map(p.get("training")).get("lines")); }
+
+        static Map<String, Object> defaults() {
+            Map<String, Object> p = new LinkedHashMap<>();
+            List<Integer> starters = new ArrayList<>();
+            for (int id : STARTERS) starters.add(id);
+            p.put("collection", starters);
+            p.put("team", new ArrayList<>(starters));
+            p.put("coins", (long) START_COINS);
+            p.put("bestWave", 0L);
+            p.put("totalWaves", 0L);
+            Map<String, Object> s = new LinkedHashMap<>();
+            s.put("difficulty", "normal"); s.put("mode", "challenge"); s.put("effects", true); s.put("sound", true);
+            s.put("volume", 0.6); s.put("damageNumbers", true); s.put("showFps", false); s.put("shake", true); s.put("touch", "auto"); s.put("haptics", true);
+            p.put("settings", s);
+            p.put("levels", new LinkedHashMap<String, Object>());
+            Map<String, Object> st = new LinkedHashMap<>();
+            for (String k : List.of("runs", "wins", "kills", "bosses", "evolutions", "playTime", "synergy", "pulls")) st.put(k, 0L);
+            p.put("stats", st);
+            p.put("achievements", new ArrayList<String>());
+            p.put("claimed", new ArrayList<String>());
+            p.put("lastDaily", null);
+            p.put("seenTutorial", false);
+            p.put("recentPulls", new ArrayList<Integer>());
+            Map<String, Object> training = new LinkedHashMap<>();
+            training.put("lines", new LinkedHashMap<String, Object>());
+            p.put("training", training);
+            return p;
+        }
+
+        /* Limpia un guardado (también los antiguos, que escribía el navegador) */
+        static Map<String, Object> normalize(Map<String, Object> saved) {
+            Map<String, Object> p = defaults();
+            if (saved == null || saved.isEmpty()) return p;
+            List<Integer> collection = ids(saved.get("collection"));
+            if (!collection.isEmpty()) p.put("collection", collection);
+            List<Integer> team = new ArrayList<>();
+            for (int id : ids(saved.get("team"))) if (list(p, "collection").contains(id) && team.size() < TEAM_SIZE) team.add(id);
+            if (team.isEmpty()) team.add(list(p, "collection").get(0));
+            p.put("team", team);
+            p.put("coins", Math.max(0, num(saved.get("coins"), START_COINS)));
+            p.put("bestWave", Math.max(0, num(saved.get("bestWave"), 0)));
+            p.put("totalWaves", Math.max(0, num(saved.get("totalWaves"), 0)));
+            applySettings(map(p.get("settings")), map(saved.get("settings")));
+            Map<String, Object> levels = levels(p);
+            map(saved.get("levels")).forEach((k, v) -> {
+                int id = (int) num(parseLong(k), -1);
+                if (!validId(id)) return;
+                Map<String, Object> e = new LinkedHashMap<>();
+                e.put("level", (long) clampInt(num(map(v).get("level"), 1), 1, MAX_LEVEL));
+                e.put("xp", Math.max(0, num(map(v).get("xp"), 0)));
+                levels.put(String.valueOf(id), e);
+            });
+            Map<String, Object> stats = stats(p);
+            map(saved.get("stats")).forEach((k, v) -> { if (stats.containsKey(k)) stats.put(k, Math.max(0, num(v, 0))); });
+            List<String> achievements = new ArrayList<>();
+            if (saved.get("achievements") instanceof Collection<?> c) for (Object o : c) if (o instanceof String s && ACHIEVEMENT_IDS.contains(s) && !achievements.contains(s)) achievements.add(s);
+            p.put("achievements", achievements);
+            List<String> claimed = new ArrayList<>();
+            if (saved.get("claimed") instanceof Collection<?> c) { for (Object o : c) if (o instanceof String s && achievements.contains(s) && !claimed.contains(s)) claimed.add(s); }
+            else claimed.addAll(achievements);   // antes las fichas de los logros se daban al conseguirlos
+            p.put("claimed", claimed);
+            p.put("lastDaily", saved.get("lastDaily") instanceof String s && s.matches("\\d{4}-\\d{2}-\\d{2}") ? s : null);
+            p.put("seenTutorial", Boolean.TRUE.equals(saved.get("seenTutorial")));
+            List<Integer> recent = ids(saved.get("recentPulls"));
+            p.put("recentPulls", new ArrayList<>(recent.subList(0, Math.min(12, recent.size()))));
+            Map<String, Object> tr = map(saved.get("training"));
+            Map<String, Object> lines = lines(p);
+            map(tr.get("lines")).forEach((k, v) -> {
+                int id = (int) num(parseLong(k), -1);
+                long r = num(v, 0);
+                if (validId(id) && r > 0) lines.put(String.valueOf(lineRoot(id)), (long) clampInt(r, 0, LINE_MAX));
+            });
+            /* Formatos anteriores: daño por Pokémon → su línea; mejoras del entrenador → se devuelven las fichas */
+            map(tr.get("mons")).forEach((k, v) -> {
+                int id = (int) num(parseLong(k), -1);
+                long r = num(v, 0);
+                if (!validId(id) || r <= 0) return;
+                String root = String.valueOf(lineRoot(id));
+                lines.put(root, (long) clampInt(Math.max(num(lines.get(root), 0), r), 0, LINE_MAX));
+            });
+            map(tr.get("trainer")).forEach((k, v) -> {
+                Integer base = LEGACY_TRAINER_BASE.get(k);
+                if (base != null) for (int i = 0; i < Math.min(10, num(v, 0)); i++) addCoins(p, trainingCost(base, i));
+            });
+            return p;
+        }
+        static Object parseLong(String s) { try { return Long.parseLong(s); } catch (NumberFormatException e) { return null; } }
+
+        static void applySettings(Map<String, Object> target, Map<String, Object> in) {
+            if (in.get("difficulty") instanceof String d && REWARD.containsKey(d)) target.put("difficulty", d);
+            if (in.get("mode") instanceof String m && (m.equals("challenge") || m.equals("endless"))) target.put("mode", m);
+            for (String k : BOOL_SETTINGS) if (in.get(k) instanceof Boolean b) target.put(k, b);
+            if (in.get("volume") instanceof Number n && Double.isFinite(n.doubleValue())) target.put("volume", Math.max(0, Math.min(1, n.doubleValue())));
+            if (in.get("touch") instanceof String t && Set.of("auto", "on", "off").contains(t)) target.put("touch", t);
+        }
+
+        /* ---------- logros ---------- */
+        record Achievement(String id, int reward, java.util.function.Predicate<Map<String, Object>> check) { }
+        static final List<Achievement> ACHIEVEMENTS = List.of(
+            new Achievement("first-run", 50, p -> stat(p, "runs") >= 1),
+            new Achievement("wave-5", 60, p -> num(p.get("bestWave"), 0) >= 5),
+            new Achievement("wave-10", 100, p -> num(p.get("bestWave"), 0) >= 10),
+            new Achievement("challenge", 300, p -> stat(p, "wins") >= 1),
+            new Achievement("wave-30", 400, p -> num(p.get("bestWave"), 0) >= 30),
+            new Achievement("kills-100", 80, p -> stat(p, "kills") >= 100),
+            new Achievement("kills-1000", 250, p -> stat(p, "kills") >= 1000),
+            new Achievement("bosses-3", 150, p -> stat(p, "bosses") >= 3),
+            new Achievement("dex-20", 100, p -> list(p, "collection").size() >= 20),
+            new Achievement("dex-75", 300, p -> list(p, "collection").size() >= 75),
+            new Achievement("dex-151", 1000, p -> list(p, "collection").size() >= dexSize),
+            new Achievement("legendary", 150, p -> list(p, "collection").stream().anyMatch(id -> rarity[id].equals("legendary"))),
+            new Achievement("evolve", 80, p -> stat(p, "evolutions") >= 1),
+            new Achievement("level-20", 150, p -> levels(p).values().stream().anyMatch(v -> num(map(v).get("level"), 1) >= 20)),
+            new Achievement("full-team", 60, p -> stat(p, "synergy") >= 3)
+        );
+        static final Set<String> ACHIEVEMENT_IDS = new java.util.HashSet<>();
+        static { ACHIEVEMENTS.forEach(a -> ACHIEVEMENT_IDS.add(a.id())); }
+
+        /* Desbloquea los logros cumplidos (las fichas se reclaman aparte) */
+        @SuppressWarnings("unchecked")
+        static List<String> unlock(Map<String, Object> p) {
+            List<String> have = (List<String>) p.get("achievements"), fresh = new ArrayList<>();
+            for (Achievement a : ACHIEVEMENTS) if (!have.contains(a.id()) && a.check().test(p)) { have.add(a.id()); fresh.add(a.id()); }
+            return fresh;
+        }
+
+        static Map<String, Object> grantXp(Map<String, Object> p, int id, long amount) {
+            Map<String, Object> e = map(levels(p).get(String.valueOf(id)));
+            int lvl = level(p, id), start = lvl;
+            long xp = Math.max(0, num(e.get("xp"), 0)) + Math.max(0, amount);
+            while (lvl < MAX_LEVEL && xp >= xpForLevel(lvl)) { xp -= xpForLevel(lvl); lvl++; }
+            if (lvl >= MAX_LEVEL) xp = 0;
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("level", (long) lvl);
+            out.put("xp", xp);
+            levels(p).put(String.valueOf(id), out);
+            Map<String, Object> gain = new LinkedHashMap<>();
+            gain.put("id", id); gain.put("xp", amount); gain.put("from", start); gain.put("to", lvl);
+            return gain;
+        }
+
+        /* ---------- partidas en curso (en memoria: un reinicio del servidor las cierra) ---------- */
+        static final class Run {
+            String id, mode, difficulty;
+            List<Integer> team;
+            long started, lastWave;
+            int wave, kills;
+            long coins;
+        }
+        static final Map<String, Run> RUNS = new ConcurrentHashMap<>();
+        static final double MIN_SECONDS_PER_ENEMY = 0.08;   // aparecen como mucho 3 enemigos cada 0,28 s
+
+        static Run run(String key, Map<String, Object> body) {
+            Run r = RUNS.get(key);
+            if (r == null || !r.id.equals(str(body, "runId"))) throw new ApiError(409, "Esta partida ya no está activa en el servidor.");
+            return r;
+        }
+        static double coinMult(Run r, Map<String, Object> body) {
+            return REWARD.get(r.difficulty) * (1 + FORTUNE_STEP * clampInt(num(body.get("fortune"), 0), 0, FORTUNE_MAX));
+        }
+
+        /* ---------- acciones ---------- */
+        static Map<String, Object> act(String key, String action, Map<String, Object> body, Map<String, Object> p) {
+            Map<String, Object> out = new LinkedHashMap<>();
+            @SuppressWarnings("unchecked") List<String> claimed = (List<String>) p.get("claimed");
+            @SuppressWarnings("unchecked") List<String> achievements = (List<String>) p.get("achievements");
+            List<Integer> collection = list(p, "collection");
+            switch (action) {
+                case "settings" -> {
+                    applySettings(map(p.get("settings")), map(body.get("settings")));
+                    if (Boolean.TRUE.equals(body.get("seenTutorial"))) p.put("seenTutorial", true);
+                }
+                case "team" -> {
+                    List<Integer> team = ids(body.get("team"));
+                    if (team.isEmpty() || team.size() > TEAM_SIZE || !collection.containsAll(team)) throw new ApiError(400, "Equipo no válido.");
+                    p.put("team", team);
+                }
+                case "daily" -> {
+                    String today = java.time.LocalDate.now().toString();
+                    if (today.equals(p.get("lastDaily"))) throw new ApiError(409, "Ya recogiste la recompensa de hoy.");
+                    p.put("lastDaily", today);
+                    addCoins(p, DAILY_REWARD);
+                    out.put("amount", DAILY_REWARD);
+                }
+                case "gacha" -> {
+                    int count = (int) num(body.get("count"), 1);
+                    if (count != 1 && count != GACHA_MULTI) throw new ApiError(400, "Invocación no válida.");
+                    long cost = count == 1 ? GACHA_COST : GACHA_MULTI_COST;
+                    if (coins(p) < cost) throw new ApiError(409, "Necesitas " + cost + " fichas.");
+                    if (dexSize - collection.size() < count) throw new ApiError(409, "No quedan suficientes Pokémon por descubrir.");
+                    addCoins(p, -cost);
+                    List<Integer> results = new ArrayList<>();
+                    for (int i = 0; i < count; i++) { int id = roll(collection); collection.add(id); results.add(id); }
+                    List<Integer> team = list(p, "team");
+                    for (int id : results) if (team.size() < TEAM_SIZE && !team.contains(id)) team.add(id);
+                    List<Integer> recent = new ArrayList<>(results);
+                    java.util.Collections.reverse(recent);
+                    recent.addAll(list(p, "recentPulls"));
+                    p.put("recentPulls", new ArrayList<>(recent.subList(0, Math.min(12, recent.size()))));
+                    addStat(p, "pulls", results.size());
+                    out.put("results", results);
+                }
+                case "evolve" -> {
+                    int from = (int) num(body.get("from"), -1), to = (int) num(body.get("to"), -1);
+                    if (!validId(from) || !validId(to) || !collection.contains(from) || collection.contains(to) || !evolvesTo.get(from).contains(to)) throw new ApiError(400, "Evolución no válida.");
+                    if (level(p, from) < evolveLevel(from)) throw new ApiError(409, "Todavía no tiene el nivel para evolucionar.");
+                    collection.add(to);
+                    Map<String, Object> e = new LinkedHashMap<>();
+                    e.put("level", (long) level(p, from)); e.put("xp", 0L);
+                    levels(p).put(String.valueOf(to), e);
+                    List<Integer> team = list(p, "team");
+                    int i = team.indexOf(from);
+                    if (i >= 0) team.set(i, to);
+                    addStat(p, "evolutions", 1);
+                }
+                case "train" -> {
+                    int root = (int) num(body.get("root"), -1);
+                    if (!validId(root) || lineRoot(root) != root || collection.stream().noneMatch(id -> lineRoot(id) == root)) throw new ApiError(400, "Línea no válida.");
+                    int rank = (int) num(lines(p).get(String.valueOf(root)), 0);
+                    if (rank >= LINE_MAX) throw new ApiError(409, "Esa línea ya está al máximo.");
+                    long cost = lineCost(root, rank);
+                    if (coins(p) < cost) throw new ApiError(409, "Necesitas " + cost + " fichas.");
+                    addCoins(p, -cost);
+                    lines(p).put(String.valueOf(root), (long) rank + 1);
+                }
+                case "claim" -> {
+                    String which = str(body, "id");
+                    long total = 0;
+                    for (Achievement a : ACHIEVEMENTS) {
+                        if (!achievements.contains(a.id()) || claimed.contains(a.id()) || !(which.equals("all") || which.equals(a.id()))) continue;
+                        claimed.add(a.id());
+                        total += a.reward();
+                    }
+                    addCoins(p, total);
+                    out.put("amount", total);
+                }
+                case "reset" -> {
+                    Map<String, Object> fresh = defaults();
+                    fresh.put("settings", p.get("settings"));
+                    fresh.put("seenTutorial", true);
+                    p.clear();
+                    p.putAll(fresh);
+                    RUNS.remove(key);
+                }
+                case "run-start" -> {
+                    Run r = new Run();
+                    r.id = randomB64(16);
+                    r.mode = (String) map(p.get("settings")).get("mode");
+                    r.difficulty = (String) map(p.get("settings")).get("difficulty");
+                    r.team = new ArrayList<>(list(p, "team"));
+                    r.started = r.lastWave = System.currentTimeMillis();
+                    RUNS.put(key, r);
+                    out.put("runId", r.id);
+                }
+                case "run-wave" -> {
+                    Run r = run(key, body);
+                    int wave = (int) num(body.get("wave"), -1);
+                    if (wave != r.wave + 1) throw new ApiError(409, "Oleada fuera de orden.");
+                    if (r.mode.equals("challenge") && wave > CHALLENGE_WAVES) throw new ApiError(409, "El Reto ya terminó.");
+                    long nowMs = System.currentTimeMillis();
+                    int q = quota(wave);
+                    if (nowMs - r.lastWave < q * MIN_SECONDS_PER_ENEMY * 1000) throw new ApiError(409, "Oleada demasiado rápida.");
+                    int kills = clampInt(num(body.get("kills"), 0), 0, q + 1);
+                    double mult = coinMult(r, body);
+                    long pickupCap = Math.round(((wave % 5 == 0 ? 25 : 0) + 3 * Math.ceil(q * 0.25)) * mult);
+                    long earned = Math.round(waveCoins(wave) * mult) + clampInt(num(body.get("pickups"), 0), 0, (int) pickupCap);
+                    r.wave = wave;
+                    r.kills += kills;
+                    r.coins += earned;
+                    r.lastWave = nowMs;
+                    addCoins(p, earned);
+                    p.put("totalWaves", num(p.get("totalWaves"), 0) + 1);
+                    p.put("bestWave", Math.max(num(p.get("bestWave"), 0), wave));
+                    out.put("earned", earned);
+                }
+                case "run-finish" -> {
+                    Run r = run(key, body);
+                    RUNS.remove(key);
+                    boolean victory = Boolean.TRUE.equals(body.get("victory")) && r.mode.equals("challenge") && r.wave >= CHALLENGE_WAVES;
+                    boolean abandoned = !victory && Boolean.TRUE.equals(body.get("abandoned"));
+                    int reached = r.wave;
+                    int lastKills = clampInt(num(body.get("kills"), 0), 0, quota(r.wave + 1) + 1);
+                    int totalKills = r.kills + (victory ? 0 : lastKills);
+                    long bonus = Math.round((victory ? END_VICTORY : abandoned ? 0 : Math.max(10, reached * END_PER_WAVE)) * coinMult(r, body));
+                    addCoins(p, bonus);
+                    p.put("bestWave", Math.max(num(p.get("bestWave"), 0), reached));
+                    addStat(p, "runs", 1);
+                    addStat(p, "kills", totalKills);
+                    addStat(p, "bosses", reached / 5);
+                    addStat(p, "playTime", (System.currentTimeMillis() - r.started) / 1000);
+                    stats(p).put("synergy", Math.max(stat(p, "synergy"), clampInt(num(body.get("synergy"), 0), 0, TEAM_SIZE)));
+                    if (victory) addStat(p, "wins", 1);
+                    /* Experiencia: solo para Pokémon del equipo con el que empezó la partida */
+                    Map<Integer, Integer> killsBy = new LinkedHashMap<>();
+                    if (body.get("owners") instanceof Collection<?> c) for (Object o : c) {
+                        int id = (int) num(map(o).get("id"), -1);
+                        if (r.team.contains(id)) killsBy.merge(id, clampInt(num(map(o).get("kills"), 0), 0, totalKills), Integer::sum);
+                    }
+                    if (killsBy.isEmpty()) killsBy.put(r.team.get(0), 0);
+                    List<Object> gains = new ArrayList<>();
+                    killsBy.forEach((id, k) -> {
+                        long xp = abandoned ? 0 : Math.round(reached * 4 + Math.min(k, totalKills) * 1.2 + (victory ? 30 : 0));
+                        if (collection.contains(id)) gains.add(grantXp(p, id, xp));
+                    });
+                    out.put("gains", gains);
+                    out.put("victory", victory);
+                    out.put("reached", reached);
+                    out.put("coins", r.coins + bonus);
+                }
+                default -> throw new ApiError(404, "Acción no encontrada.");
+            }
+            out.put("unlocked", unlock(p));
+            return out;
+        }
+
+        /* Gacha con la suerte del servidor: rareza por peso y luego un Pokémon que no tengas */
+        static int roll(List<Integer> owned) {
+            List<String> present = new ArrayList<>();
+            for (String r : RARITY_ORDER) for (int id = 1; id <= dexSize; id++) if (!owned.contains(id) && rarity[id].equals(r)) { present.add(r); break; }
+            int total = present.stream().mapToInt(WEIGHT::get).sum();
+            double ticket = RNG.nextDouble() * total;
+            String chosen = present.get(present.size() - 1);
+            for (String r : present) { if ((ticket -= WEIGHT.get(r)) <= 0) { chosen = r; break; } }
+            List<Integer> pool = new ArrayList<>();
+            for (int id = 1; id <= dexSize; id++) if (!owned.contains(id) && rarity[id].equals(chosen)) pool.add(id);
+            return pool.get(RNG.nextInt(pool.size()));
+        }
+    }
+
+    static Map<String, Object> loadProfile(String key) {
+        Path file = saveFile(key);
+        return Game.normalize(Files.exists(file) ? readMap(file) : null);
+    }
+
+    static void gameAction(HttpExchange ex, String action) throws IOException {
+        String key = requireUser(ex);
+        Map<String, Object> body = body(ex);
+        Map<String, Object> out;
+        synchronized (LOCK) {
+            if (user(key) == null) throw new ApiError(401, "La cuenta ya no existe.");
+            Map<String, Object> p = loadProfile(key);
+            out = Game.act(key, action, body, p);
+            writeAtomic(saveFile(key), Json.write(p));
+            out.put("profile", p);
+        }
+        sendJson(ex, 200, out);
+    }
 
     static final class ApiError extends RuntimeException {
         final int status;

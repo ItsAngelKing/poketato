@@ -99,7 +99,26 @@ const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${Stri
 /* ---------------------------------------------------------------------------
    Guardado, fichas y logros
    ------------------------------------------------------------------------ */
-function persist() { Store.saveProfile(App.account, App.profile); }
+function persist() { Store.saveGuest(App.profile); }
+
+/* Guarda un cambio. Invitado: en este navegador. Cuenta: el servidor comprueba la
+   acción y su perfil sustituye al local, así que el navegador no puede inventarse
+   fichas, Pokémon ni niveles. Devuelve la respuesta del servidor ({} si es invitado). */
+async function commit(action, body = {}) {
+  if (App.account === GUEST_ID) { persist(); return {}; }
+  const account = App.account;
+  try {
+    const data = await Store.act(action, body);
+    if (App.account === account) { App.profile = data.profile; renderHeader(); if (!App.run) renderView(); }
+    return data;
+  } catch (error) {
+    toast(error.message, 'error');
+    if (App.account === account && error.status !== 401) {
+      try { App.profile = (await Store.loadProfile(account)).profile; renderHeader(); if (!App.run) renderView(); } catch (e) { /* sin conexión */ }
+    }
+    return null;
+  }
+}
 
 function addCoins(amount) {
   App.profile.coins = Math.max(0, Math.round(App.profile.coins + amount));
@@ -113,7 +132,7 @@ function claimAchievement(which) {
   const total = list.reduce((n, a) => n + a.reward, 0);
   list.forEach(a => p.claimed.push(a.id));
   p.coins += total;
-  persist();
+  commit('claim', { id: which });
   renderHeader();
   Sound.play('coin');
   toast(`+${fmt(total)} fichas de ${list.length > 1 ? `${list.length} logros` : `«${list[0].name}»`}.`, 'success');
@@ -484,7 +503,7 @@ function toggleTeam(id) {
     Sound.play('click');
     toast(`¡${dex(id).name} se une al equipo!`, 'success');
   }
-  persist();
+  commit('team', { team });
   renderView();
   return true;
 }
@@ -601,7 +620,7 @@ function buyTraining(action) {
   if (p.coins < cost) { Sound.play('error'); return toast(`Necesitas ${fmt(cost)} fichas.`, 'warning'); }
   p.coins -= cost;
   p.training.lines[root] = rank + 1;
-  persist();
+  commit('train', { root });
   renderHeader();
   Sound.play('level');
   toast(`Daño de la línea de ${dex(root).name}: rango ${rank + 1}/${LINE_TRAINING.max}.`, 'success');
@@ -619,7 +638,7 @@ function evolvePokemon(fromId, toId) {
   const teamIndex = p.team.indexOf(fromId);
   if (teamIndex >= 0) p.team[teamIndex] = toId;
   p.stats.evolutions++;
-  persist();
+  commit('evolve', { from: fromId, to: toId });
   Sound.play('rare');
   closeModal('pokemon-modal');
   showReveal([toId], { kicker: 'EVOLUCIÓN', title: `¡${data.name} evolucionó!`, note: teamIndex >= 0 ? `${dex(toId).name} ocupa su lugar en el equipo. ${data.name} sigue en tu caja.` : `${data.name} sigue en tu caja.` });
@@ -663,25 +682,32 @@ function rollGacha() {
   return pool[Math.floor(Math.random() * pool.length)].id;
 }
 
-function pullGacha(count) {
+async function pullGacha(count) {
   const p = App.profile;
   const cost = count === 1 ? GACHA_COST : GACHA_MULTI_COST;
   if (App.gachaBusy) return;
   if (p.coins < cost) { Sound.play('error'); return toast(`Necesitas ${cost} fichas.`, 'warning'); }
   if (DEX_SIZE - p.collection.length < count) return toast('No quedan suficientes Pokémon por descubrir.', 'warning');
   App.gachaBusy = true;
-  p.coins -= cost;
-  const results = [];
-  for (let i = 0; i < count; i++) {
-    const id = rollGacha();
-    if (!id) break;
-    p.collection.push(id);
-    results.push(id);
+  let results = [];
+  if (App.account === GUEST_ID) {
+    p.coins -= cost;
+    for (let i = 0; i < count; i++) {
+      const id = rollGacha();
+      if (!id) break;
+      p.collection.push(id);
+      results.push(id);
+    }
+    results.forEach(id => { if (p.team.length < TEAM_SIZE && !p.team.includes(id)) p.team.push(id); });
+    p.recentPulls = [...results.slice().reverse(), ...p.recentPulls].slice(0, 12);
+    p.stats.pulls += results.length;
+    persist();
+  } else {
+    /* Con cuenta, la suerte la pone el servidor */
+    const data = await commit('gacha', { count });
+    if (!data) { App.gachaBusy = false; renderGacha(); return; }
+    results = data.results;
   }
-  results.forEach(id => { if (p.team.length < TEAM_SIZE && !p.team.includes(id)) p.team.push(id); });
-  p.recentPulls = [...results.slice().reverse(), ...p.recentPulls].slice(0, 12);
-  p.stats.pulls += results.length;
-  persist();
   renderHeader();
   renderGacha();
   const art = $('#gacha-art');

@@ -113,34 +113,11 @@ async function enterApp(user, isNew = false) {
     return;
   }
   App.profile = loaded.profile;
-  if (App.carry && App.carry.key === user.key) { App.profile = App.carry.profile; persist(); loaded.fresh = false; }
-  App.carry = null;
   document.body.dataset.screen = 'app';
   document.body.classList.toggle('is-guest', user.key === GUEST_ID);
   setView('home');
   toast(isNew ? `¡Perfil creado! Bienvenido, ${user.username}.` : `¡Hola, ${user.username}!`, 'success');
 
-  /* Progreso de la versión anterior guardado en este navegador: ofrecer subirlo. */
-  const legacy = user.key !== GUEST_ID && loaded.fresh ? Store.legacyProfile(user.key) : null;
-  if (legacy) {
-    persist();
-    confirmDialog({
-      title: 'Hemos encontrado progreso antiguo',
-      copy: `Este navegador tiene una partida de la versión anterior: <b>${legacy.collection.length} Pokémon</b>, <b>${fmt(legacy.coins)} fichas</b> y mejor oleada <b>${legacy.bestWave}</b>. ¿Quieres subirla a tu cuenta del servidor?`,
-      okText: 'Subir al servidor',
-      cancelText: 'Empezar de cero',
-      danger: false,
-      onConfirm: () => {
-        App.profile = legacy;
-        persist();
-        Store.clearLegacy(user.key);
-        renderView();
-        toast('Progreso subido al servidor.', 'success');
-        return true;
-      }
-    });
-    return;
-  }
   if (loaded.fresh) persist();
   if (!App.profile.seenTutorial) setTimeout(() => { if (App.profile && !App.profile.seenTutorial && !App.run && !topModal()) openHelp(0); }, 350);
 }
@@ -148,19 +125,7 @@ async function enterApp(user, isNew = false) {
 async function logout() {
   if (App.run) return;
   closeAccountMenu();
-  if (App.account !== GUEST_ID && App.syncStatus === 'expired') {
-    /* Sesión caducada: el servidor ya no acepta guardados. Se sale igualmente y el
-       progreso pendiente se conserva para subirlo al volver a entrar con esta cuenta. */
-    App.carry = { key: App.account, profile: App.profile };
-    await Store.logout();
-  } else if (App.account !== GUEST_ID) {
-    const saved = await Store.flushNow();
-    if (!saved) {
-      toast('No se pudo guardar el último progreso. Revisa la conexión con el servidor e inténtalo de nuevo.', 'error', 4500);
-      return;
-    }
-    await Store.logout();
-  }
+  if (App.account !== GUEST_ID) await Store.logout();   // todo está ya en el servidor
   App.account = null;
   App.profile = null;
   document.body.dataset.screen = 'auth';
@@ -184,7 +149,7 @@ function renderHelp() {
 }
 function finishHelp() {
   closeModal('help-modal');
-  if (App.profile && !App.profile.seenTutorial) { App.profile.seenTutorial = true; persist(); }
+  if (App.profile && !App.profile.seenTutorial) { App.profile.seenTutorial = true; commit('settings', { seenTutorial: true }); }
 }
 
 /* ---------------------------------------------------------------------------
@@ -192,7 +157,7 @@ function finishHelp() {
    ------------------------------------------------------------------------ */
 function updateSetting(key, value) {
   App.profile.settings[key] = value;
-  persist();
+  commit('settings', { settings: { [key]: value } });
   if (key === 'effects') { const hero = $('#hero'); if (hero.dataset.arena) renderTerrain($('#hero-tiles'), hero.dataset.arena); }
   if (key === 'touch' && App.run) Engine.updateTouchUi();
   renderHeader();
@@ -213,6 +178,8 @@ function exportProgress() {
 }
 
 function importProgress(file) {
+  /* Con cuenta no se puede: sería una forma de darse fichas y Pokémon */
+  if (App.account !== GUEST_ID) return toast('Importar progreso solo está disponible en modo invitado.', 'warning');
   const reader = new FileReader();
   reader.onload = () => {
     let parsed;
@@ -263,7 +230,7 @@ function resetProgress() {
       App.profile = Store.defaultProfile();
       App.profile.settings = settings;
       App.profile.seenTutorial = true;
-      persist();
+      commit('reset');
       setView('home');
       toast('Progreso reiniciado. ¡Nueva aventura!', 'success');
       return true;
@@ -336,7 +303,7 @@ function bindEvents() {
     if (App.profile.lastDaily === todayKey()) return;
     App.profile.lastDaily = todayKey();
     addCoins(DAILY_REWARD);
-    persist();
+    commit('daily');
     Sound.play('coin');
     toast(`+${DAILY_REWARD} fichas. ¡Hasta mañana!`, 'success');
     renderHome();
@@ -375,7 +342,7 @@ function bindEvents() {
   on('#auto-team', 'click', () => {
     const team = recommendedTeam();
     App.profile.team = team;
-    persist();
+    commit('team', { team });
     renderTeam();
     Sound.play('level');
     toast('Equipo recomendado listo: los más fuertes y con tipos variados.', 'success');
@@ -472,23 +439,15 @@ function bindEvents() {
   const autoPause = () => { if (App.run && !App.run.ended && !App.run.paused && !App.run.upgrading) Engine.togglePause(true); };
   window.addEventListener('blur', autoPause);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { autoPause(); Store.flush(); }
-  });
-
-  /* Guardado en el servidor: no perder cambios al cerrar la pestaña */
-  window.addEventListener('pagehide', () => Store.flushOnExit());
-  window.addEventListener('beforeunload', event => {
-    if (App.account && App.account !== GUEST_ID && Store.hasUnsaved()) { event.preventDefault(); event.returnValue = ''; }
+    if (document.hidden) autoPause();
   });
   Store.onStatus(renderSyncStatus);
   on('#sync-status', 'click', () => {
-    if (['offline', 'saving'].includes(App.syncStatus)) Store.flush();
     if (App.syncStatus === 'expired') confirmDialog({
       title: 'Tu sesión ha caducado',
       copy: 'Vuelve a entrar para seguir guardando en el servidor. Tu partida actual sigue en pantalla mientras tanto.',
       okText: 'Entrar de nuevo', danger: false,
       onConfirm: () => {
-        App.carry = { key: App.account, profile: App.profile };
         App.account = null; App.profile = null;
         document.body.dataset.screen = 'auth';
         $('#auth-username').value = App.displayName;

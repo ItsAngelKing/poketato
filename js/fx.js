@@ -440,7 +440,7 @@
     }
     clearDrag();
     if (!message) return;
-    persist();
+    commit('team', { team });
     renderView();
     Sound.play('click');
     toast(message, 'success');

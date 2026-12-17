@@ -112,25 +112,8 @@ const Store = (() => {
   };
   const guestKey = `${SAVE_KEY}:${GUEST_ID}`;
 
-  /* Progreso de la versión anterior (guardado en el navegador), para migrarlo. */
-  function legacyProfile(accountKey) {
-    const text = local.get(`${SAVE_KEY}:${accountKey}`) || local.get(SAVE_KEY);
-    if (!text) return null;
-    try { return normalize(JSON.parse(text)); } catch (e) { return null; }
-  }
-  function clearLegacy(accountKey) {
-    local.remove(`${SAVE_KEY}:${accountKey}`);
-    local.remove(SAVE_KEY);
-    try {
-      const accounts = JSON.parse(local.get(ACCOUNTS_KEY) || '{}');
-      delete accounts[accountKey];
-      if (Object.keys(accounts).filter(k => accounts[k].passwordHash).length === 0) local.remove(ACCOUNTS_KEY);
-      else local.set(ACCOUNTS_KEY, JSON.stringify(accounts));
-    } catch (e) { /* nada que limpiar */ }
-  }
-
-  /* ---------- Sincronización con el servidor ---------- */
-  const sync = { account: null, pending: null, inFlight: false, timer: 0, status: 'idle', listeners: [] };
+  /* ---------- Servidor: el perfil solo se lee; los cambios son acciones validadas ---------- */
+  const sync = { account: null, status: 'idle', listeners: [] };
 
   function setStatus(status) {
     sync.status = status;
@@ -139,7 +122,6 @@ const Store = (() => {
 
   async function loadProfile(account) {
     sync.account = account;
-    sync.pending = null;
     if (account === GUEST_ID) {
       setStatus('local');
       let saved = null;
@@ -148,60 +130,28 @@ const Store = (() => {
     }
     const data = await Api.get('/profile');
     setStatus('saved');
-    return { profile: normalize(data.profile), fresh: !data.profile };
+    return { profile: normalize(data.profile), fresh: false };
   }
 
-  function saveProfile(account, profile) {
-    if (!account) return;
-    if (account === GUEST_ID) { local.set(guestKey, JSON.stringify(profile)); return; }
-    sync.pending = JSON.parse(JSON.stringify(profile));
-    setStatus('saving');
-    clearTimeout(sync.timer);
-    sync.timer = setTimeout(flush, 700);
-  }
+  /* Solo invitado: su progreso vive en este navegador */
+  function saveGuest(profile) { if (sync.account === GUEST_ID) local.set(guestKey, JSON.stringify(profile)); }
 
-  async function flush() {
-    clearTimeout(sync.timer);
-    if (!sync.pending || sync.inFlight || sync.account === GUEST_ID) return;
-    const snapshot = sync.pending;
-    sync.pending = null;
-    sync.inFlight = true;
+  /* Cuentas: el servidor valida la acción, la aplica y devuelve el perfil */
+  async function act(action, body = {}) {
     setStatus('saving');
     try {
-      await Api.put('/profile', { profile: snapshot });
-      setStatus(sync.pending ? 'saving' : 'saved');
+      const data = await Api.post(`/game/${action}`, body);
+      setStatus('saved');
+      return data;
     } catch (error) {
-      if (!sync.pending) sync.pending = snapshot;
-      if (error.status === 401) { setStatus('expired'); sync.inFlight = false; return; }
-      setStatus('offline');
-      sync.timer = setTimeout(flush, 4000);
-    } finally {
-      sync.inFlight = false;
+      setStatus(error.status === 401 ? 'expired' : error.offline ? 'offline' : 'saved');
+      throw error;
     }
-    if (sync.pending && sync.status !== 'offline') sync.timer = setTimeout(flush, 300);
-  }
-
-  /* Espera a que todo esté guardado (antes de cerrar sesión). */
-  async function flushNow() {
-    for (let i = 0; i < 20 && (sync.pending || sync.inFlight); i++) {
-      if (!sync.inFlight) await flush();
-      else await new Promise(r => setTimeout(r, 150));
-      if (sync.status === 'offline' || sync.status === 'expired') return false;
-    }
-    return !sync.pending;
-  }
-
-  /* Al cerrar la pestaña: último intento con keepalive. */
-  function flushOnExit() {
-    if (!sync.pending || sync.account === GUEST_ID) return;
-    Api.put('/profile', { profile: sync.pending }, { keepalive: true }).catch(() => {});
   }
 
   return {
-    defaultProfile, normalize, loadProfile, saveProfile, flush, flushNow, flushOnExit,
-    hasUnsaved: () => Boolean(sync.pending || sync.inFlight),
+    defaultProfile, normalize, loadProfile, saveGuest, act,
     onStatus: fn => { sync.listeners.push(fn); fn(sync.status); },
-    legacyProfile, clearLegacy,
 
     /* Sesión y cuentas */
     me: () => Api.get('/me').then(d => d.user),
@@ -209,7 +159,7 @@ const Store = (() => {
     login: (username, password) => Api.post('/auth/login', { username, password }),
     register: (username, password) => Api.post('/auth/register', { username, password }),
     setup: (username, code, password) => Api.post('/auth/setup', { username, code, password }),
-    logout: () => { sync.account = null; sync.pending = null; setStatus('idle'); return Api.post('/auth/logout').catch(() => {}); },
+    logout: () => { sync.account = null; setStatus('idle'); return Api.post('/auth/logout').catch(() => {}); },
     changePassword: (oldPassword, newPassword) => Api.post('/auth/password', { oldPassword, newPassword }),
 
     /* Administración */

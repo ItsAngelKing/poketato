@@ -170,6 +170,16 @@ const Engine = (() => {
   const ownerOf = id => App.profile.team.find(t => lineRoot(t) === lineRoot(id)) || App.profile.team[0];
   const mpMultiplier = run => 1 + (run.upgrades.fortune || 0) * 0.1;
   const coinMultiplier = run => 1 + (run.upgrades.fortune || 0) * 0.15;
+
+  /* Invitado: guarda aquí. Cuenta: envía la oleada o el final al servidor, en orden,
+     con las bajas desde el último envío; el servidor decide las fichas y la experiencia. */
+  function report(run, action, body) {
+    if (App.account === GUEST_ID) return persist();
+    const kills = run.kills - (run.killsSent || 0);
+    run.killsSent = run.kills;
+    const fortune = run.upgrades.fortune || 0;
+    run.sync = (run.sync || Promise.resolve()).then(() => commit(action, { runId: run.serverId, kills, fortune, ...body }));
+  }
   const dashCooldown = run => 3 * Math.max(0.3, 1 - (run.upgrades.dash || 0) * 0.2);
 
 
@@ -249,6 +259,11 @@ const Engine = (() => {
     world.style.transform = '';
     lastDrawTime = 0;
     App.run = createRun();
+    /* Con cuenta, la partida se abre en el servidor: cada oleada y el final se validan allí, en orden */
+    if (App.account !== GUEST_ID) {
+      const run = App.run;
+      run.sync = commit('run-start').then(d => { run.serverId = d && d.runId; });
+    }
     const run = App.run;
     $('#stage').dataset.arena = run.arena;
     paintGround(run);
@@ -300,7 +315,8 @@ const Engine = (() => {
     p.coins += earned;
     p.totalWaves++;
     p.bestWave = Math.max(p.bestWave, run.wave);
-    persist();
+    report(run, 'run-wave', { wave: run.wave, pickups: run.pickupCoins || 0 });
+    run.pickupCoins = 0;
     renderHeader();
     if (run.mode === 'challenge' && run.wave >= CHALLENGE_WAVES) return finish(true);
     const bonus = Math.round((4 + run.wave) * mpMultiplier(run));
@@ -753,6 +769,7 @@ const Engine = (() => {
     } else {
       const value = Math.round(item.value * coinMultiplier(run));
       run.coins += value;
+      run.pickupCoins = (run.pickupCoins || 0) + value;
       App.profile.coins += value;
       run.texts.push({ x: player.x, y: player.y - 24, text: `+${value} ✦`, life: 1, max: 1, color: '#ffd23f', size: 14 });
       Sound.play('coin');
@@ -1104,7 +1121,7 @@ const Engine = (() => {
       const xp = abandoned ? 0 : Math.round(reachedWave * 4 + m.kills * 1.2 + (victory ? 30 : 0));
       return { m, xp, ...grantPokemonXp(m.id, xp) };
     });
-    persist();
+    report(run, 'run-finish', { victory, abandoned, synergy: run.synergy.count, owners: [...byOwner.values()].map(({ m }) => ({ id: m.id, kills: m.kills })) });
     const unlocked = checkAchievements();
     renderHeader();
     Sound.play(victory ? 'win' : 'lose');

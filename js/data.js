@@ -5,7 +5,6 @@
    ========================================================================== */
 
 const SAVE_KEY = 'poketato-save-v1';
-const ACCOUNTS_KEY = 'poketato-accounts-v1';
 const ADMIN_USERNAME = 'its_angel_king';
 const GUEST_ID = '__guest';
 

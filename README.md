@@ -99,5 +99,16 @@ data/saves/*.json    progreso de cada entrenador
 
 ## Limitaciones conocidas
 
-- El servidor guarda el progreso que le envía el juego, pero no comprueba si es legítimo. Alguien con conocimientos podría darse fichas desde la consola del navegador.
-- Si juegas con la misma cuenta en dos dispositivos a la vez, se queda el último guardado.
+## Seguridad (anti-trampas)
+
+Con cuenta, el navegador **no puede escribir su progreso**: solo pide acciones (`/api/game/...`) y el servidor las comprueba y aplica.
+
+- **Fichas, invocaciones, recompensa diaria, logros, entrenamiento, evoluciones y equipo:** los decide el servidor. La suerte de las invocaciones también.
+- **Partidas:** se abren en el servidor. Cada oleada superada se valida: en orden, sin ir más rápido de lo posible y con topes de bajas y fichas recogidas. Las fichas y la experiencia del final las calcula el servidor.
+- Las reglas del servidor leen la Pokédex de `js/data.js`. Si cambias precios o recompensas en `js/data.js`, cámbialos también en la clase `Game` de `server/PoketatoServer.java`.
+
+## Limitaciones conocidas
+
+- El combate se juega en el navegador: un tramposo experto aún podría ganar oleadas sin jugarlas, pero solo a la velocidad normal del juego y con las fichas normales de cada oleada.
+- El modo invitado guarda en el navegador y no está protegido (solo afecta a ese navegador).
+- Una partida en curso se pierde si el servidor se reinicia.
