@@ -104,6 +104,7 @@ def check(name, ok, detail=''):
 
 
 def main():
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     data = tempfile.mkdtemp(prefix='poketato-pruebas-')
     server = Server(data)
     try:
@@ -165,6 +166,37 @@ def main():
         b.post('/game/run-start')
         status, d = a.post('/game/run-wave', {'runId': run1, 'wave': 1})
         check('otro dispositivo: aviso claro', status == 409 and 'otro dispositivo' in d.get('error', ''), d)
+
+        print('Metajuego:')
+        c = Client(server)
+        c.post('/auth/register', {'username': 'jugador2', 'password': 'clave-de-prueba-2'})
+        check('reclamar misiones sin hacerlas no da nada', c.post('/game/mission-claim', {'id': 'all'})[1].get('amount') == 0)
+        check('reclamar colección sin tenerla no da nada', c.post('/game/dex-claim', {'id': 'type-dragon'})[1].get('amount') == 0)
+        status, d = c.post('/game/daily')
+        check('racha: día 1', status == 200 and d['streak'] == 1 and d['profile']['streak']['count'] == 1, d)
+        check('la colección «Los tres iniciales» se puede cobrar', c.post('/game/dex-claim', {'id': 'starters'})[1].get('amount') == 80)
+        check('y solo una vez', c.post('/game/dex-claim', {'id': 'starters'})[1].get('amount') == 0)
+        c.post('/game/settings', {'settings': {'mode': 'weekly', 'difficulty': 'hard'}})
+        run = c.post('/game/run-start')[1]['runId']
+        time.sleep(1.0)
+        c.post('/game/run-wave', {'runId': run, 'wave': 1, 'kills': 11})
+        status, d = c.post('/game/run-finish', {'runId': run, 'victory': True, 'merges': 99, 'stars': 9})
+        prof = d.get('profile', {})
+        check('reto semanal: victoria falsa sin premio', status == 200 and d['victory'] is False and 'weeklyReward' not in d, d)
+        check('nivel de entrenador sube', prof.get('trainerXp', 0) > 0, prof.get('trainerXp'))
+        prog = prof.get('missions', {}).get('progress', {})
+        check('misiones: progreso con topes', all(v <= 20 for v in prog.values()), prog)
+        c.post('/game/settings', {'settings': {'mode': 'endless'}})
+        run = c.post('/game/run-start')[1]['runId']
+        time.sleep(1.0)
+        c.post('/game/run-wave', {'runId': run, 'wave': 1, 'kills': 11})
+        c.post('/game/run-finish', {'runId': run, 'members': [{'id': 150, 'stars': 2}, {'id': 2, 'stars': 7}], 'upgrades': {'damage': 99, 'hack': 3}})
+        status, d = c.call('GET', '/ranking?board=week')
+        me = d.get('me') or {}
+        check('clasificación: aparece', status == 200 and any(e['name'] == 'jugador2' for e in d['entries']), d)
+        check('clasificación: equipo limpio (sin Mewtwo, ★ con tope)', [m['id'] for m in me.get('team', [])] == [2] and me['team'][0]['stars'] == 2, me)
+        check('clasificación: mejoras con tope', me.get('upgrades') == {'damage': 10}, me.get('upgrades'))
+        check('clasificación: hace falta cuenta', Client(server).call('GET', '/ranking')[0] == 401)
 
         print('Consola del administrador:')
         check('dar fichas', 'tiene ahora' in server.console('fichas jugador1 5000'))

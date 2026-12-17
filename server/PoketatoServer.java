@@ -69,7 +69,7 @@ public class PoketatoServer {
     static Map<String, Object> users;
     static Map<String, Object> sessions;
     static boolean trustProxy = false, secureCookie = false;
-    static Path runsFile, backupsDir;
+    static Path runsFile, backupsDir, boardsFile;
     /* Hora de Madrid para la recompensa diaria y las copias, esté donde esté el servidor */
     static final java.time.ZoneId ZONE = java.time.ZoneId.of("Europe/Madrid");
     static final int BACKUPS_KEPT = 14;
@@ -102,10 +102,12 @@ public class PoketatoServer {
         usersFile = dataDir.resolve("users.json");
         sessionsFile = dataDir.resolve("sessions.json");
         runsFile = dataDir.resolve("partidas.json");
+        boardsFile = dataDir.resolve("clasificacion.json");
         backupsDir = dataDir.resolve("copias");
         users = readMap(usersFile);
         sessions = readMap(sessionsFile);
         Game.loadRuns(readMap(runsFile));
+        Game.BOARDS.putAll(readMap(boardsFile));
         purgeSessions();
         ensureAdmin(resetAdmin);
 
@@ -216,6 +218,7 @@ public class PoketatoServer {
             case "POST /auth/password" -> changePassword(ex);
             case "GET /me" -> sendJson(ex, 200, Map.of("user", publicUser(requireUser(ex))));
             case "GET /profile" -> getProfile(ex);
+            case "GET /ranking" -> ranking(ex);
             case "PUT /profile" -> throw new ApiError(410, "El progreso ya no se envía desde el navegador: actualiza la página.");
             case "GET /admin/users" -> adminUsers(ex);
             default -> {
@@ -769,6 +772,7 @@ public class PoketatoServer {
         /* Pokédex: se lee de js/data.js (una sola fuente de verdad) */
         static int dexSize;
         static String[] stage, rarity, type1;
+        static List<List<String>> types = new ArrayList<>();
         static List<List<Integer>> evolvesTo = new ArrayList<>();
         static int[] evolvesFrom;
 
@@ -837,8 +841,19 @@ public class PoketatoServer {
             for (String k : List.of("health", "armor", "regen", "move", "range", "crit", "magnet", "dash", "startMp", "fortune")) LEGACY_TRAINER_BASE.put(k, (int) field(legacy, k));
         }
 
+        /* Metajuego (misiones, racha, nivel, retos, colección): el bloque META de data.js, en JSON */
+        static Map<String, Object> META;
+        @SuppressWarnings("unchecked") static List<Map<String, Object>> metaList(String key) { return (List<Map<String, Object>>) (List<?>) META.get(key); }
+        static long metaNum(String key) { return num(META.get(key), 0); }
+        static Map<String, Object> metaById(String list, String id) {
+            for (Map<String, Object> m : metaList(list)) if (id.equals(m.get("id"))) return m;
+            return null;
+        }
+
         static void loadDex(Path root) throws IOException {
             loadRules(root);
+            String meta = jsBlock("const META");
+            META = map(Json.parse(meta.substring(meta.indexOf('{'))));
             java.util.regex.Matcher m = Pattern.compile("const DEX_RAW = '([^']+)'").matcher(js);
             if (!m.find()) throw new IllegalStateException("No se encontró DEX_RAW en js/data.js");
             String[] entries = m.group(1).split(";");
@@ -854,6 +869,8 @@ public class PoketatoServer {
                 stage[id] = parts[2];
                 rarity[id] = stageRarity.get(parts[2]);
                 type1[id] = parts[1].split(",")[0];
+                while (types.size() <= id) types.add(List.of());
+                types.set(id, List.of(parts[1].split(",")));
                 List<Integer> to = id == 133 ? List.of(134, 135, 136) : (parts[2].equals("b") || parts[2].equals("m")) ? List.of(id + 1) : List.of();
                 evolvesTo.add(to);
             }
@@ -869,6 +886,51 @@ public class PoketatoServer {
         static int xpForLevel(int level) { return 10 + level * 6; }
         static double waveCoins(int wave) { return Math.min(40, 8 + wave * 1.2); }
         static int quota(int wave) { int q = 8 + wave * 3 + Math.max(0, wave - 20) * 2; return wave % 5 == 0 ? (int) Math.round(q * 0.6) : q; }
+
+        /* ---------- fechas (Madrid) y sorteos deterministas: iguales que en data.js ---------- */
+        static String today() { return java.time.LocalDate.now(ZONE).toString(); }
+        static String yesterday() { return java.time.LocalDate.now(ZONE).minusDays(1).toString(); }
+        static int[] isoWeek() {
+            java.time.LocalDate d = java.time.LocalDate.now(ZONE);
+            return new int[]{ d.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR), d.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR) };
+        }
+        static String weekKey() { int[] w = isoWeek(); return String.format("%d-W%02d", w[0], w[1]); }
+        static Map<String, Object> weeklyRule() { int[] w = isoWeek(); List<Map<String, Object>> l = metaList("weekly"); return l.get((w[0] * 53 + w[1]) % l.size()); }
+        static int textHash(String text) { int h = 0; for (int cp : text.codePoints().toArray()) h = h * 31 + cp; return h; }
+        static List<Map<String, Object>> dailyMissions(String day) {
+            List<Map<String, Object>> all = new ArrayList<>(metaList("missions"));
+            int x = textHash("misiones:" + day) & 0x7fffffff;
+            for (int i = all.size() - 1; i > 0; i--) {
+                x = (x * 1103515245 + 12345) & 0x7fffffff;
+                int j = x % (i + 1);
+                Map<String, Object> t = all.get(i); all.set(i, all.get(j)); all.set(j, t);
+            }
+            return all.subList(0, (int) metaNum("missionsPerDay"));
+        }
+        static int maxWaves(String mode) { return mode.equals("challenge") ? CHALLENGE_WAVES : mode.equals("weekly") ? (int) metaNum("weeklyWaves") : Integer.MAX_VALUE; }
+        static String runDifficulty(String mode, String chosen) { return mode.equals("daily") || mode.equals("weekly") ? "normal" : chosen; }
+
+        /* Misiones del día: se reinician solas al cambiar de día */
+        static Map<String, Object> missions(Map<String, Object> p) {
+            Map<String, Object> m = map(p.get("missions"));
+            if (!today().equals(m.get("day"))) {
+                m = new LinkedHashMap<>();
+                m.put("day", today()); m.put("progress", new LinkedHashMap<String, Object>()); m.put("claimed", new ArrayList<String>());
+                p.put("missions", m);
+            }
+            return m;
+        }
+        /* Suma (o máximo, para las de "en una partida") al progreso de las misiones de hoy de un tipo */
+        static void track(Map<String, Object> p, String kind, long value, boolean max, java.util.function.Predicate<Map<String, Object>> extra) {
+            if (value <= 0) return;
+            Map<String, Object> progress = map(missions(p).get("progress"));
+            for (Map<String, Object> m : dailyMissions(today())) {
+                if (!kind.equals(m.get("kind")) || (extra != null && !extra.test(m))) continue;
+                String id = (String) m.get("id");
+                long n = num(m.get("n"), 1), now = num(progress.get(id), 0);
+                progress.put(id, Math.min(n, max ? Math.max(now, value) : now + value));
+            }
+        }
 
         /* ---------- lectura segura de valores JSON ---------- */
         static long num(Object v, long fallback) { return v instanceof Number n && Double.isFinite(n.doubleValue()) ? (long) Math.floor(n.doubleValue()) : fallback; }
@@ -914,6 +976,18 @@ public class PoketatoServer {
             Map<String, Object> training = new LinkedHashMap<>();
             training.put("lines", new LinkedHashMap<String, Object>());
             p.put("training", training);
+            Map<String, Object> streak = new LinkedHashMap<>();
+            streak.put("count", 0L); streak.put("last", null);
+            p.put("streak", streak);
+            p.put("trainerXp", 0L);
+            p.put("shiny", new ArrayList<Integer>());
+            p.put("dexClaimed", new ArrayList<String>());
+            Map<String, Object> weekly = new LinkedHashMap<>();
+            weekly.put("week", ""); weekly.put("done", false);
+            p.put("weekly", weekly);
+            Map<String, Object> missions = new LinkedHashMap<>();
+            missions.put("day", ""); missions.put("progress", new LinkedHashMap<String, Object>()); missions.put("claimed", new ArrayList<String>());
+            p.put("missions", missions);
             return p;
         }
 
@@ -972,13 +1046,37 @@ public class PoketatoServer {
                 Integer base = LEGACY_TRAINER_BASE.get(k);
                 if (base != null) for (int i = 0; i < Math.min(10, num(v, 0)); i++) addCoins(p, trainingCost(base, i));
             });
+            Map<String, Object> st = map(saved.get("streak"));
+            Map<String, Object> streak = map(p.get("streak"));
+            streak.put("count", (long) clampInt(num(st.get("count"), 0), 0, 1_000_000));
+            streak.put("last", st.get("last") instanceof String s && s.matches("\\d{4}-\\d{2}-\\d{2}") ? s : null);
+            p.put("trainerXp", Math.max(0, num(saved.get("trainerXp"), 0)));
+            List<Integer> shiny = new ArrayList<>();
+            for (int id : ids(saved.get("shiny"))) if (list(p, "collection").contains(id)) shiny.add(id);
+            p.put("shiny", shiny);
+            List<String> dexClaimed = new ArrayList<>();
+            if (saved.get("dexClaimed") instanceof Collection<?> c) for (Object o : c) if (o instanceof String s && metaById("dexGoals", s) != null && !dexClaimed.contains(s)) dexClaimed.add(s);
+            p.put("dexClaimed", dexClaimed);
+            Map<String, Object> wk = map(saved.get("weekly"));
+            Map<String, Object> weekly = map(p.get("weekly"));
+            weekly.put("week", wk.get("week") instanceof String s ? s : "");
+            weekly.put("done", Boolean.TRUE.equals(wk.get("done")));
+            Map<String, Object> ms = map(saved.get("missions"));
+            if (today().equals(ms.get("day"))) {
+                Map<String, Object> missions = map(p.get("missions"));
+                missions.put("day", ms.get("day"));
+                Map<String, Object> progress = map(missions.get("progress"));
+                map(ms.get("progress")).forEach((k, v) -> { Map<String, Object> m = metaById("missions", k); if (m != null) progress.put(k, (long) clampInt(num(v, 0), 0, (int) num(m.get("n"), 1))); });
+                @SuppressWarnings("unchecked") List<String> claimedM = (List<String>) missions.get("claimed");
+                if (ms.get("claimed") instanceof Collection<?> c) for (Object o : c) if (o instanceof String s && metaById("missions", s) != null && !claimedM.contains(s)) claimedM.add(s);
+            }
             return p;
         }
         static Object parseLong(String s) { try { return Long.parseLong(s); } catch (NumberFormatException e) { return null; } }
 
         static void applySettings(Map<String, Object> target, Map<String, Object> in) {
             if (in.get("difficulty") instanceof String d && REWARD.containsKey(d)) target.put("difficulty", d);
-            if (in.get("mode") instanceof String m && (m.equals("challenge") || m.equals("endless"))) target.put("mode", m);
+            if (in.get("mode") instanceof String m && Set.of("challenge", "endless", "daily", "weekly").contains(m)) target.put("mode", m);
             for (String k : BOOL_SETTINGS) if (in.get(k) instanceof Boolean b) target.put(k, b);
             if (in.get("volume") instanceof Number n && Double.isFinite(n.doubleValue())) target.put("volume", Math.max(0, Math.min(1, n.doubleValue())));
             if (in.get("touch") instanceof String t && Set.of("auto", "on", "off").contains(t)) target.put("touch", t);
@@ -1031,7 +1129,7 @@ public class PoketatoServer {
 
         /* ---------- partidas en curso (en memoria: un reinicio del servidor las cierra) ---------- */
         static final class Run {
-            String id, mode, difficulty;
+            String id, mode, difficulty, day = "";
             List<Integer> team;
             long started, lastWave;
             int wave, kills;
@@ -1044,7 +1142,7 @@ public class PoketatoServer {
             Map<String, Object> out = new LinkedHashMap<>();
             RUNS.forEach((k, r) -> {
                 Map<String, Object> m = new LinkedHashMap<>();
-                m.put("id", r.id); m.put("mode", r.mode); m.put("difficulty", r.difficulty); m.put("team", r.team);
+                m.put("id", r.id); m.put("day", r.day); m.put("mode", r.mode); m.put("difficulty", r.difficulty); m.put("team", r.team);
                 m.put("started", r.started); m.put("lastWave", r.lastWave); m.put("wave", r.wave); m.put("kills", r.kills); m.put("coins", r.coins);
                 out.put(k, m);
             });
@@ -1055,7 +1153,7 @@ public class PoketatoServer {
             saved.forEach((k, v) -> {
                 Map<String, Object> m = map(v);
                 Run r = new Run();
-                r.id = String.valueOf(m.get("id")); r.mode = String.valueOf(m.get("mode")); r.difficulty = String.valueOf(m.get("difficulty"));
+                r.id = String.valueOf(m.get("id")); r.day = String.valueOf(m.getOrDefault("day", "")); r.mode = String.valueOf(m.get("mode")); r.difficulty = String.valueOf(m.get("difficulty"));
                 r.team = ids(m.get("team")); r.started = num(m.get("started"), 0); r.lastWave = num(m.get("lastWave"), 0);
                 r.wave = (int) num(m.get("wave"), 0); r.kills = (int) num(m.get("kills"), 0); r.coins = num(m.get("coins"), 0);
                 if (r.lastWave > dayAgo && !r.team.isEmpty() && REWARD.containsKey(r.difficulty)) RUNS.put(k, r);   // las abandonadas hace más de un día se descartan
@@ -1090,11 +1188,30 @@ public class PoketatoServer {
                     p.put("team", team);
                 }
                 case "daily" -> {
-                    String today = java.time.LocalDate.now(ZONE).toString();
+                    String today = today();
                     if (today.equals(p.get("lastDaily"))) throw new ApiError(409, "Ya recogiste la recompensa de hoy.");
+                    /* Racha: sube si volviste ayer; si fallaste días, solo retrocede un paso (nunca se pierde entera) */
+                    Map<String, Object> streak = map(p.get("streak"));
+                    long count = num(streak.get("count"), 0);
+                    count = yesterday().equals(streak.get("last")) ? count + 1 : Math.max(1, count);
+                    streak.put("count", count); streak.put("last", today);
                     p.put("lastDaily", today);
-                    addCoins(p, DAILY_REWARD);
-                    out.put("amount", DAILY_REWARD);
+                    @SuppressWarnings("unchecked") List<Object> table = (List<Object>) META.get("streak");
+                    int day = (int) ((count - 1) % table.size());
+                    long amount = num(table.get(day), 0);
+                    if (amount == 0 && collection.size() < dexSize) {   // último día del ciclo: invocación gratis
+                        int id = roll(collection);
+                        collection.add(id);
+                        if (list(p, "team").size() < TEAM_SIZE) list(p, "team").add(id);
+                        boolean shiny = RNG.nextInt((int) metaNum("shinyChance")) == 0;
+                        if (shiny) list(p, "shiny").add(id);
+                        out.put("results", List.of(id));
+                        out.put("shiny", shiny ? List.of(id) : List.of());
+                        addStat(p, "pulls", 1);
+                        track(p, "pulls", 1, false, null);
+                    } else addCoins(p, amount == 0 ? GACHA_COST : amount);
+                    out.put("amount", amount == 0 && out.containsKey("results") ? 0 : amount == 0 ? GACHA_COST : amount);
+                    out.put("streak", count);
                 }
                 case "gacha" -> {
                     int count = (int) num(body.get("count"), 1);
@@ -1104,7 +1221,15 @@ public class PoketatoServer {
                     if (dexSize - collection.size() < count) throw new ApiError(409, "No quedan suficientes Pokémon por descubrir.");
                     addCoins(p, -cost);
                     List<Integer> results = new ArrayList<>();
-                    for (int i = 0; i < count; i++) { int id = roll(collection); collection.add(id); results.add(id); }
+                    List<Integer> shinyNow = new ArrayList<>();
+                    for (int i = 0; i < count; i++) {
+                        int id = roll(collection);
+                        collection.add(id);
+                        results.add(id);
+                        if (RNG.nextInt((int) metaNum("shinyChance")) == 0) { list(p, "shiny").add(id); shinyNow.add(id); }
+                    }
+                    out.put("shiny", shinyNow);
+                    track(p, "pulls", count, false, null);
                     List<Integer> team = list(p, "team");
                     for (int id : results) if (team.size() < TEAM_SIZE && !team.contains(id)) team.add(id);
                     List<Integer> recent = new ArrayList<>(results);
@@ -1148,6 +1273,33 @@ public class PoketatoServer {
                     addCoins(p, total);
                     out.put("amount", total);
                 }
+                case "mission-claim" -> {
+                    String id = str(body, "id");
+                    Map<String, Object> ms = missions(p);
+                    @SuppressWarnings("unchecked") List<String> done = (List<String>) ms.get("claimed");
+                    long total = 0;
+                    for (Map<String, Object> m : dailyMissions(today())) {
+                        String mid = (String) m.get("id");
+                        if (!(id.equals("all") || id.equals(mid)) || done.contains(mid) || num(map(ms.get("progress")).get(mid), 0) < num(m.get("n"), 1)) continue;
+                        done.add(mid);
+                        total += num(m.get("reward"), 0);
+                    }
+                    addCoins(p, total);
+                    out.put("amount", total);
+                }
+                case "dex-claim" -> {
+                    String id = str(body, "id");
+                    @SuppressWarnings("unchecked") List<String> done = (List<String>) p.get("dexClaimed");
+                    long total = 0;
+                    for (Map<String, Object> g : metaList("dexGoals")) {
+                        String gid = (String) g.get("id");
+                        if (!(id.equals("all") || id.equals(gid)) || done.contains(gid) || !goalDone(g, collection)) continue;
+                        done.add(gid);
+                        total += num(g.get("reward"), 0);
+                    }
+                    addCoins(p, total);
+                    out.put("amount", total);
+                }
                 case "reset" -> {
                     Map<String, Object> fresh = defaults();
                     fresh.put("settings", p.get("settings"));
@@ -1160,7 +1312,8 @@ public class PoketatoServer {
                     Run r = new Run();
                     r.id = randomB64(16);
                     r.mode = (String) map(p.get("settings")).get("mode");
-                    r.difficulty = (String) map(p.get("settings")).get("difficulty");
+                    r.difficulty = runDifficulty(r.mode, (String) map(p.get("settings")).get("difficulty"));
+                    r.day = today();
                     r.team = new ArrayList<>(list(p, "team"));
                     r.started = r.lastWave = System.currentTimeMillis();
                     RUNS.put(key, r);
@@ -1170,7 +1323,7 @@ public class PoketatoServer {
                     Run r = run(key, body);
                     int wave = (int) num(body.get("wave"), -1);
                     if (wave != r.wave + 1) throw new ApiError(409, "Oleada fuera de orden.");
-                    if (r.mode.equals("challenge") && wave > CHALLENGE_WAVES) throw new ApiError(409, "El Reto ya terminó.");
+                    if (wave > maxWaves(r.mode)) throw new ApiError(409, "Este reto ya terminó.");
                     long nowMs = System.currentTimeMillis();
                     int q = quota(wave);
                     if (nowMs - r.lastWave < q * MIN_SECONDS_PER_ENEMY * 1000) throw new ApiError(409, "Oleada demasiado rápida.");
@@ -1190,7 +1343,7 @@ public class PoketatoServer {
                 case "run-finish" -> {
                     Run r = run(key, body);
                     RUNS.remove(key);
-                    boolean victory = Boolean.TRUE.equals(body.get("victory")) && r.mode.equals("challenge") && r.wave >= CHALLENGE_WAVES;
+                    boolean victory = Boolean.TRUE.equals(body.get("victory")) && r.wave >= maxWaves(r.mode);
                     boolean abandoned = !victory && Boolean.TRUE.equals(body.get("abandoned"));
                     int reached = r.wave;
                     int lastKills = clampInt(num(body.get("kills"), 0), 0, quota(r.wave + 1) + 1);
@@ -1203,7 +1356,40 @@ public class PoketatoServer {
                     addStat(p, "bosses", Math.min(reached / 5, clampInt(num(body.get("bosses"), 0), 0, reached)));
                     addStat(p, "playTime", Math.min((System.currentTimeMillis() - r.started) / 1000, Math.max(0, num(body.get("time"), 0))));
                     stats(p).put("synergy", Math.max(stat(p, "synergy"), clampInt(num(body.get("synergy"), 0), 0, TEAM_SIZE)));
-                    if (victory) addStat(p, "wins", 1);
+                    if (victory && r.mode.equals("challenge")) addStat(p, "wins", 1);
+                    long bosses = Math.min(reached / 5, clampInt(num(body.get("bosses"), 0), 0, reached));
+                    /* Reto semanal: premio la primera vez que se supera cada semana */
+                    Map<String, Object> weekly = map(p.get("weekly"));
+                    if (!weekKey().equals(weekly.get("week"))) { weekly.put("week", weekKey()); weekly.put("done", false); }
+                    if (victory && r.mode.equals("weekly") && !Boolean.TRUE.equals(weekly.get("done"))) {
+                        weekly.put("done", true);
+                        addCoins(p, metaNum("weeklyReward"));
+                        out.put("weeklyReward", metaNum("weeklyReward"));
+                    }
+                    /* Nivel del entrenador */
+                    if (!abandoned) {
+                        Map<String, Object> tr = map(META.get("trainer"));
+                        p.put("trainerXp", num(p.get("trainerXp"), 0) + reached * num(tr.get("perWave"), 0) + Math.min(totalKills, reached * 40L) * num(tr.get("perKill"), 0));
+                    }
+                    /* Misiones del día (solo valen las partidas de hoy) */
+                    if (r.day.equals(today()) && !(abandoned && reached == 0)) {
+                        int merges = clampInt(num(body.get("merges"), 0), 0, 40), stars = clampInt(num(body.get("stars"), 0), 0, 8);
+                        boolean mono = monoType(r.team);
+                        track(p, "wave", reached, true, m -> m.get("diff") == null || r.difficulty.equals(m.get("diff")));
+                        track(p, "kills", totalKills, true, null);
+                        track(p, "killsDay", totalKills, false, null);
+                        track(p, "runs", 1, false, null);
+                        track(p, "boss", bosses, false, null);
+                        track(p, "merges", merges, true, null);
+                        track(p, "stars", stars, true, null);
+                        track(p, "mode", 1, false, m -> r.mode.equals(m.get("mode")));
+                        if (mono) track(p, "mono", reached, true, null);
+                    }
+                    /* Clasificaciones: semanal (Sin límite) y semilla del día */
+                    if (!abandoned || reached > 0) {
+                        String board = r.mode.equals("endless") ? "week:" + weekKey() : r.mode.equals("daily") && r.day.equals(today()) ? "day:" + r.day : null;
+                        if (board != null) rank(board, key, reached, totalKills, r, body);
+                    }
                     /* Experiencia: solo para Pokémon del equipo con el que empezó la partida */
                     Map<Integer, Integer> killsBy = new LinkedHashMap<>();
                     if (body.get("owners") instanceof Collection<?> c) for (Object o : c) {
@@ -1225,6 +1411,57 @@ public class PoketatoServer {
             }
             out.put("unlocked", unlock(p));
             return out;
+        }
+
+        static boolean goalDone(Map<String, Object> g, List<Integer> collection) {
+            if (g.get("ids") instanceof Collection<?> c) { for (Object o : c) if (!collection.contains((int) num(o, -1))) return false; return true; }
+            if (g.get("type") instanceof String t) { for (int id = 1; id <= dexSize; id++) if (types.get(id).contains(t) && !collection.contains(id)) return false; return true; }
+            return collection.size() >= num(g.get("count"), Long.MAX_VALUE);
+        }
+        static boolean monoType(List<Integer> team) {
+            if (team.size() < 2) return false;
+            for (String t : types.get(team.get(0))) if (team.stream().allMatch(id -> types.get(id).contains(t))) return true;
+            return false;
+        }
+
+        /* Clasificación: se guarda la mejor partida de cada jugador por tablero */
+        static final Map<String, Object> BOARDS = new ConcurrentHashMap<>();
+        static final Set<String> UPGRADE_IDS = Set.of("damage", "haste", "health", "armor", "regen", "move", "range", "crit", "magnet", "dash", "fortune");
+        @SuppressWarnings("unchecked")
+        static void rank(String board, String key, int wave, int kills, Run r, Map<String, Object> body) {
+            Map<String, Object> entries = (Map<String, Object>) BOARDS.computeIfAbsent(board, k -> new LinkedHashMap<String, Object>());
+            Map<String, Object> old = map(entries.get(key));
+            if (num(old.get("wave"), -1) > wave || (num(old.get("wave"), -1) == wave && num(old.get("kills"), 0) >= kills)) return;
+            /* Equipo final (solo para mostrarlo): Pokémon de las líneas con las que empezó, ★ 0-2 */
+            Set<Integer> roots = new java.util.HashSet<>();
+            r.team.forEach(id -> roots.add(lineRoot(id)));
+            List<Object> team = new ArrayList<>();
+            if (body.get("members") instanceof Collection<?> c) for (Object o : c) {
+                int id = (int) num(map(o).get("id"), -1);
+                if (validId(id) && roots.contains(lineRoot(id)) && team.size() < TEAM_SIZE + 1) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("id", id); m.put("stars", (long) clampInt(num(map(o).get("stars"), 0), 0, 2));
+                    team.add(m);
+                }
+            }
+            Map<String, Object> ups = new LinkedHashMap<>();
+            map(body.get("upgrades")).forEach((k, v) -> { if (UPGRADE_IDS.contains(k)) ups.put(k, (long) clampInt(num(v, 0), 0, 10)); });
+            Map<String, Object> e = new LinkedHashMap<>();
+            e.put("name", user(key) != null ? user(key).get("username") : key);
+            e.put("wave", (long) wave); e.put("kills", (long) kills); e.put("difficulty", r.difficulty);
+            e.put("team", team); e.put("upgrades", ups); e.put("at", now());
+            entries.put(key, e);
+            /* Solo se guardan los tableros recientes */
+            List<String> keys = new ArrayList<>(BOARDS.keySet());
+            keys.stream().filter(k -> k.startsWith("week:")).sorted(java.util.Comparator.reverseOrder()).skip(6).forEach(BOARDS::remove);
+            keys.stream().filter(k -> k.startsWith("day:")).sorted(java.util.Comparator.reverseOrder()).skip(14).forEach(BOARDS::remove);
+        }
+        @SuppressWarnings("unchecked")
+        static List<Object> top(String board, int limit) {
+            List<Map<String, Object>> list = new ArrayList<>();
+            map(BOARDS.get(board)).values().forEach(v -> list.add((Map<String, Object>) v));
+            list.sort((a, b) -> num(a.get("wave"), 0) != num(b.get("wave"), 0) ? Long.compare(num(b.get("wave"), 0), num(a.get("wave"), 0)) : Long.compare(num(b.get("kills"), 0), num(a.get("kills"), 0)));
+            return new ArrayList<>(list.subList(0, Math.min(limit, list.size())));
         }
 
         /* Gacha con la suerte del servidor: rareza por peso y luego un Pokémon que no tengas */
@@ -1358,6 +1595,23 @@ public class PoketatoServer {
     }
 
     static void writeRuns() throws IOException { writeAtomic(runsFile, Json.write(Game.runsToJson())); }
+    static void writeBoards() throws IOException { writeAtomic(boardsFile, Json.write(Game.BOARDS)); }
+
+    /* GET /api/ranking?board=week|day : los 20 mejores de esta semana (Sin límite) o de la semilla de hoy */
+    static void ranking(HttpExchange ex) throws IOException {
+        String self = requireUser(ex);
+        String query = ex.getRequestURI().getQuery();
+        boolean day = query != null && query.contains("board=day");
+        Map<String, Object> out = new LinkedHashMap<>();
+        synchronized (LOCK) {
+            String board = day ? "day:" + Game.today() : "week:" + Game.weekKey();
+            out.put("board", board);
+            out.put("entries", Game.top(board, 20));
+            out.put("me", Game.map(Game.BOARDS.get(board)).get(self));
+            out.put("weekly", Game.weeklyRule());
+        }
+        sendJson(ex, 200, out);
+    }
 
     /* Copia de seguridad: data/copias/poketato-AAAA-MM-DD.zip con cuentas y partidas; se guardan las 14 últimas */
     static Path backup() throws IOException {
@@ -1366,7 +1620,7 @@ public class PoketatoServer {
         Path tmp = backupsDir.resolve("en-curso.zip.tmp");
         synchronized (LOCK) {
             try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(Files.newOutputStream(tmp))) {
-                List<Path> files = new ArrayList<>(List.of(usersFile, sessionsFile, runsFile));
+                List<Path> files = new ArrayList<>(List.of(usersFile, sessionsFile, runsFile, boardsFile));
                 try (var saves = Files.list(savesDir)) { saves.filter(f -> f.toString().endsWith(".json")).forEach(files::add); }
                 for (Path f : files) {
                     if (!Files.exists(f)) continue;
@@ -1404,6 +1658,7 @@ public class PoketatoServer {
             out = Game.act(key, action, body, p);
             writeAtomic(saveFile(key), Json.write(p));
             if (action.startsWith("run-") || action.equals("reset")) writeRuns();
+            if (action.equals("run-finish")) writeBoards();
             out.put("profile", p);
         }
         sendJson(ex, 200, out);

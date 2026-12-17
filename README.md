@@ -119,6 +119,19 @@ Escribe en la ventana negra del servidor y pulsa Enter. Solo puede usarlos quien
 
 El jugador ve los cambios en su siguiente acción o al recargar la página.
 
+## Metajuego
+
+- **Misiones diarias:** 3 al día (cambian a medianoche de Madrid), con fichas al completarlas.
+- **Racha:** la recompensa diaria sube cada día seguido; el día 7 es una invocación gratis. Si fallas días, la racha solo retrocede un paso.
+- **Nivel de entrenador:** sube con cada partida y da títulos (se ven junto a tu nombre).
+- **Variocolores:** 1 de cada 64 invocaciones (y a veces una fusión) sale con colores especiales. Solo visual.
+- **Colección:** recompensas por completar grupos de la Pokédex (iniciales, Eevee, fósiles, todos los de un tipo…).
+- **Modos nuevos:** *Semilla del día* (la misma partida para todos, con clasificación diaria) y *Reto semanal* (reglas especiales que cambian cada lunes, con premio).
+- **Clasificación:** semanal (Sin límite) y de la semilla del día; pulsando a alguien se ve su equipo y sus mejoras.
+- **En la partida:** objetos arriesgados en la tienda, jefes con ataques propios (embestida, llamada o espiral) anunciados antes, celebración al fusionar y un resumen de «casi lo consigues» al terminar.
+
+Todos los números están en el bloque `META` de `js/data.js` (en JSON, para que el servidor lo lea igual). La clasificación se guarda en `data/clasificacion.json`.
+
 ## Seguridad (anti-trampas)
 
 Con cuenta, el navegador **no puede escribir su progreso**: solo pide acciones (`/api/game/...`) y el servidor las comprueba y aplica.

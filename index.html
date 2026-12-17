@@ -84,6 +84,7 @@
         <button class="nav-link" data-view="team"><span class="nav-icon" aria-hidden="true">✳</span><span>Equipo</span></button>
         <button class="nav-link" data-view="gacha"><span class="nav-icon" aria-hidden="true">✦</span><span>Gacha</span><i class="nav-badge" id="gacha-badge" hidden></i></button>
         <button class="nav-link" data-view="progress"><span class="nav-icon" aria-hidden="true">▦</span><span>Progreso</span><i class="nav-badge" id="progress-badge" hidden></i></button>
+        <button class="nav-link" data-view="ranking"><span class="nav-icon" aria-hidden="true">♛</span><span>Clasificación</span></button>
         <button class="nav-link" data-view="settings"><span class="nav-icon" aria-hidden="true">⚙</span><span>Ajustes</span></button>
         <button class="nav-link nav-admin" data-view="admin" id="admin-nav" hidden><span class="nav-icon" aria-hidden="true">◆</span><span>Admin</span></button>
       </nav>
@@ -124,6 +125,18 @@
 
         <div class="stat-row" id="home-stats"></div>
 
+        <div class="meta-row">
+          <article class="card trainer-card" id="trainer-card">
+            <div class="card-head"><span class="card-icon" aria-hidden="true">⇧</span><div><p class="eyebrow">NIVEL DE ENTRENADOR</p><h3 id="trainer-title">—</h3></div></div>
+            <div class="progress-bar"><i id="trainer-fill"></i></div>
+            <p class="small-meta" id="trainer-meta"></p>
+          </article>
+          <article class="card missions-card">
+            <div class="card-head"><span class="card-icon" aria-hidden="true">☑</span><div><p class="eyebrow">MISIONES DE HOY</p><h3>Cambian a medianoche</h3></div></div>
+            <div class="mission-list" id="mission-list"></div>
+          </article>
+        </div>
+
         <div class="home-grid">
           <article class="card daily-card" id="daily-card">
             <div class="card-head"><span class="card-icon" aria-hidden="true">☀</span><div><p class="eyebrow">RECOMPENSA DIARIA</p><h3 id="daily-title">Fichas gratis</h3></div></div>
@@ -148,6 +161,17 @@
           <button class="shortcut" data-view="gacha"><span class="shortcut-icon" aria-hidden="true">✦</span><span><strong>Consigue Pokémon nuevos</strong><small id="shortcut-gacha">Invocar cuesta 120 fichas</small></span><b aria-hidden="true">→</b></button>
           <button class="shortcut" data-view="progress"><span class="shortcut-icon" aria-hidden="true">▦</span><span><strong>Pokédex y logros</strong><small id="shortcut-dex">6 / 151 registrados</small></span><b aria-hidden="true">→</b></button>
         </div>
+      </section>
+
+      <!-- ---------- CLASIFICACIÓN ---------- -->
+      <section class="view" id="view-ranking" data-view-panel="ranking" hidden>
+        <div class="view-head"><div><p class="eyebrow">LOS MEJORES ENTRENADORES</p><h1>Clasifi<span>cación.</span></h1><p>Mejor oleada de cada jugador. Pulsa a alguien para ver con qué equipo llegó tan lejos.</p></div></div>
+        <div class="segmented" role="tablist">
+          <button class="segmented-btn active" data-board="week" role="tab">Semanal · Sin límite</button>
+          <button class="segmented-btn" data-board="day" role="tab">Semilla del día</button>
+        </div>
+        <article class="card weekly-card" id="weekly-card"></article>
+        <div class="ranking-list" id="ranking-list"></div>
       </section>
 
       <!-- ---------- PREPARAR PARTIDA ---------- -->
@@ -259,6 +283,8 @@
             <div class="achievement-list" id="achievement-list"></div>
           </div>
           <div>
+            <h2 class="section-title">Colección <span class="count-pill" id="goal-count">0/0</span></h2>
+            <div class="achievement-list" id="dex-goal-list"></div>
             <h2 class="section-title">Pokédex <span class="count-pill" id="dex-count">6/151</span></h2>
             <div class="dex-grid" id="dex-grid"></div>
           </div>
@@ -393,6 +419,7 @@
         <div class="result-stats" id="result-stats"></div>
         <h3 class="result-subtitle">Tu equipo</h3>
         <div class="result-team" id="result-team"></div>
+        <div class="result-almost" id="result-almost"></div>
         <div class="result-unlocks" id="result-unlocks"></div>
         <div class="overlay-actions">
           <button class="btn btn-primary btn-xl" id="again-button">↻ Jugar otra vez</button>
@@ -473,6 +500,7 @@
   <script src="./js/store.js"></script>
   <script src="./js/audio.js"></script>
   <script src="./js/ui.js"></script>
+  <script src="./js/meta.js"></script>
   <script src="./js/engine.js"></script>
   <script src="./js/fx.js"></script>
   <script src="./js/main.js"></script>

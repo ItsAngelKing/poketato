@@ -93,8 +93,9 @@ const Engine = (() => {
     const s = m.styleDef, r = m.ranks.tech;
     const rangeMult = 1 + (run.upgrades.range || 0) * 0.12;
     /* En partida: ★ de fusión y mejoras de Daño y Cadencia del entrenador */
-    const damageMult = (1 + m.stars * STAR_POWER) * (1 + (run.upgrades.damage || 0) * 0.1);
-    const hasteMult = 1 + (run.upgrades.haste || 0) * 0.08;
+    const damageMult = (1 + m.stars * STAR_POWER) * (1 + (run.upgrades.damage || 0) * 0.1) * mod(run, 'damage')
+      * (hasRelic(run, 'glass') ? 1.4 : 1) * (hasRelic(run, 'amulet') ? 0.9 : 1);
+    const hasteMult = (1 + (run.upgrades.haste || 0) * 0.08) * (hasRelic(run, 'fury') ? 1.3 : 1);
     m.stats.damage *= damageMult;
     m.stats.cooldown /= hasteMult;
     m.stats.dps = m.stats.damage / m.stats.cooldown;
@@ -121,12 +122,14 @@ const Engine = (() => {
     return {
       id, owner, data, style, styleDef: ATTACK_STYLES[style], type: data.types[0], color: TYPE_COLORS[data.types[0]],
       perm: pokemonLevel(owner).level, stars: 0, paid: 0, ranks: { power: 0, speed: 0, tech: STAGE_TECH[data.stage] || 0 }, stats: null, atk: null,
-      timer: 0.4 + index * 0.15, damage: 0, kills: 0, kick: 0, face: -1, sprite: null
+      timer: 0.4 + index * 0.15, damage: 0, kills: 0, kick: 0, face: -1, sprite: null, shiny: Meta.isShiny(owner)
     };
   }
   /* Evoluciona un miembro (fusión de dos iguales) o le sube una ★ si ya es forma final */
   function mergeInto(run, m) {
     const data = m.data;
+    run.merges++;
+    if (!m.shiny && Meta.rollShiny()) { m.shiny = true; killSprite(m); }   // ¡una fusión puede salir variocolor!
     if (data.evolvesTo.length) {
       const next = pick(data.evolvesTo);
       killSprite(m);
@@ -135,6 +138,7 @@ const Engine = (() => {
       return `¡${data.name} evoluciona a ${fresh.data.name}!`;
     }
     m.stars++;
+    run.bestStars = Math.max(run.bestStars, m.stars);
     return `¡${data.name} sube a ${'★'.repeat(m.stars)}!`;
   }
   const canMerge = m => m.data.evolvesTo.length > 0 || m.stars < STAR_MAX;
@@ -160,15 +164,74 @@ const Engine = (() => {
   /* Ofertas: bases de las líneas de tu equipo; desde la oleada 6, a veces la etapa siguiente */
   function rollOffers(run) {
     const roots = [...new Set(App.profile.team.map(lineRoot))];
+    const rng = rngFor(run, `ofertas:${run.wave}:${run.rerolls}`);
     run.offers = Array.from({ length: SHOP_SLOTS }, () => {
-      let id = pick(roots);
+      let id = pickFrom(rng, roots);
       const data = dex(id);
-      if (run.wave >= 6 && data.evolvesTo.length && Math.random() < 0.2) id = pick(data.evolvesTo);
+      if (run.wave >= 6 && data.evolvesTo.length && rng() < 0.2) id = pickFrom(rng, data.evolvesTo);
       return { id, sold: false };
     });
+    /* Desde la oleada 3, a veces un objeto arriesgado */
+    const free = RELICS.filter(r => !hasRelic(run, r.id));
+    run.relicOffer = run.wave >= 3 && free.length && rng() < 0.35 ? { id: pickFrom(rng, free).id, sold: false } : null;
   }
+  /* Semilla del día: mapa, rivales, jefes y ofertas salen igual para todos.
+     Cada uso tiene su propia "sal", así no depende de lo que hagas en la partida. */
+  const rngFor = (run, salt) => (run.fixedSeed == null ? Math.random : seeded(run.fixedSeed ^ textHash(salt)));
+  const pickFrom = (rng, list) => list[Math.floor(rng() * list.length)];
+  const mod = (run, key, fallback = 1) => (run.rule && run.rule[key] != null ? run.rule[key] : fallback);
+  const hasRelic = (run, id) => run.relics.includes(id);
+  const teamMax = run => TEAM_SIZE + (hasRelic(run, 'backpack') ? 1 : 0);
+  const maxWaves = run => (run.mode === 'challenge' ? CHALLENGE_WAVES : run.mode === 'weekly' ? META.weeklyWaves : Infinity);
+
+  /* Objetos arriesgados: aparecen a veces en la tienda; ventaja grande con un precio */
+  const RELICS = [
+    { id: 'glass',    icon: '◇', name: 'Cañón de cristal', text: '+40 % de daño del equipo, pero −30 PS máximos.', cost: 30 },
+    { id: 'backpack', icon: '▣', name: 'Mochila grande',   text: '+1 hueco en el equipo (7), pero −20 % de PS máximos.', cost: 35 },
+    { id: 'amulet',   icon: '¤', name: 'Amuleto de MP',    text: '+35 % de MP, pero tu equipo pega un 10 % menos.', cost: 25 },
+    { id: 'boots',    icon: '»', name: 'Botas rápidas',    text: '+25 % de velocidad, pero recibes un 20 % más de daño.', cost: 25 },
+    { id: 'fury',     icon: '✹', name: 'Furia',            text: '+30 % de cadencia, pero pierdes 1 PS por segundo en combate.', cost: 30 }
+  ];
+  const relicCost = (relic, wave) => Math.round(relic.cost * (1 + wave * 0.07));
+  function applyRelic(run, id) {
+    const player = run.player;
+    if (id === 'glass') { player.maxHp = Math.max(20, player.maxHp - 30); }
+    if (id === 'backpack') { player.maxHp = Math.max(20, Math.round(player.maxHp * 0.8)); }
+    if (id === 'boots') player.speed *= 1.25;
+    player.hp = Math.min(player.hp, player.maxHp);
+  }
+
+  /* Jefes con personalidad según su tipo */
+  const BOSS_STYLES = {
+    charge: { name: 'Embestida', hint: 'Se para, brilla y carga hacia ti. ¡Apártate cuando brille!' },
+    summon: { name: 'Llamada', hint: 'Llama a otros Pokémon cada pocos segundos. Acaba rápido con él.' },
+    spiral: { name: 'Espiral', hint: 'Lanza espirales de disparos. Busca los huecos entre ellos.' }
+  };
+  function bossStyle(id) {
+    const t = dex(id).types;
+    if (t.some(x => ['ground', 'rock', 'fighting', 'normal', 'dragon', 'steel'].includes(x))) return 'charge';
+    if (t.some(x => ['poison', 'bug', 'ghost', 'grass', 'dark'].includes(x))) return 'summon';
+    return 'spiral';
+  }
+  function chooseBoss(run, wave) {
+    const options = BOSS_IDS[wave] || POKEDEX.filter(d => d.rarity === 'legendary' || d.stage === 'f').map(d => d.id);
+    return pickFrom(rngFor(run, `boss:${wave}`), options);
+  }
+
+  /* Gran momento: fusión o evolución en la tienda */
+  function celebrate(m, text) {
+    const box = document.createElement('div');
+    box.className = `celebrate${m.shiny ? ' is-shiny' : ''}`;
+    box.innerHTML = `<div class="celebrate-card" style="--type:${m.color}">${spriteImg(m.id, m.shiny ? 'shiny' : '', false)}<b></b><small>${m.stars ? '★'.repeat(m.stars) : m.data.name}</small></div>`;
+    box.querySelector('b').textContent = text;
+    $('#shop-overlay').append(box);
+    Sound.play('rare');
+    haptic([30, 40, 60, 40, 120]);
+    setTimeout(() => box.remove(), 1700);
+  }
+
   const ownerOf = id => App.profile.team.find(t => lineRoot(t) === lineRoot(id)) || App.profile.team[0];
-  const mpMultiplier = run => 1 + (run.upgrades.fortune || 0) * 0.1;
+  const mpMultiplier = run => (1 + (run.upgrades.fortune || 0) * 0.1) * (hasRelic(run, 'amulet') ? 1.35 : 1);
   const coinMultiplier = run => 1 + (run.upgrades.fortune || 0) * 0.15;
 
   /* Invitado: guarda aquí. Cuenta: envía la oleada o el final al servidor, en orden,
@@ -225,11 +288,15 @@ const Engine = (() => {
     const p = App.profile;
     const rect = worldRect();
     /* Empiezas solo con el primer Pokémon de tu equipo; el resto se compra en la tienda */
+    const mode = p.settings.mode;
+    const fixedSeed = mode === 'daily' ? textHash(`semilla:${madridDate()}`) : null;
+    const rule = mode === 'weekly' ? weeklyRule() : null;
+    const diffKey = ['daily', 'weekly'].includes(mode) ? 'normal' : p.settings.difficulty;
     const members = [makeMember(p.team[0], p.team[0])];
     const synergy = synergyInfo(members.map(m => m.id));
     const run = {
-      mode: p.settings.mode, diff: DIFFICULTIES[p.settings.difficulty], diffKey: p.settings.difficulty,
-      arena: pick(Object.keys(ARENAS)), seed: (Math.random() * 2 ** 31) | 0, width: rect.width, height: rect.height, viewW: rect.viewW, viewH: rect.viewH,
+      mode, diff: DIFFICULTIES[diffKey], diffKey, fixedSeed, rule, relics: [], relicOffer: null, merges: 0, bestStars: 0, nextBoss: null,
+      arena: fixedSeed == null ? pick(Object.keys(ARENAS)) : pickFrom(seeded(fixedSeed ^ textHash('arena')), Object.keys(ARENAS)), seed: (Math.random() * 2 ** 31) | 0, width: rect.width, height: rect.height, viewW: rect.viewW, viewH: rect.viewH,
       time: 0, paused: false, upgrading: false, ended: false, countdown: 1.8, lastTime: performance.now(),
       player: { x: rect.width / 2, y: rect.height / 2 + 20, r: 14, hp: 100, maxHp: 100, speed: 190, invuln: 0, dashCd: 0, dashTime: 0, dashDir: { x: 1, y: 0 }, facing: 1, moving: false },
       members, synergy,
@@ -237,9 +304,11 @@ const Engine = (() => {
       ghosts: [], streaks: [], puffs: [], trails: [], kick: { x: 0, y: 0 }, ghostTimer: 0, dashing: false,
       wave: 0, quota: 0, spawned: 0, spawnTimer: 0, waveBreak: 0, boss: null,
       kills: 0, bossesDefeated: 0, coins: 0, upgrades: {}, shake: 0, prevBest: p.bestWave,
-      mp: START_MP, mpWave: 0, mpTotal: 0, purchases: 0, shopTab: 'team', offers: [], rerolls: 0,
+      mp: rule && rule.startMp ? rule.startMp : START_MP, mpWave: 0, mpTotal: 0, purchases: 0, shopTab: 'team', offers: [], rerolls: 0,
       keys: new Set(), touch: { active: false, x: 0, y: 0, ox: 0, oy: 0, id: null }
     };
+    const hp = Math.round(100 * mod(run, 'playerHp'));
+    run.player.hp = run.player.maxHp = hp;
     refreshTeam(run);
     return run;
   }
@@ -267,7 +336,7 @@ const Engine = (() => {
     const run = App.run;
     $('#stage').dataset.arena = run.arena;
     paintGround(run);
-    $('#hud-wave-total').textContent = run.mode === 'challenge' ? `/ ${CHALLENGE_WAVES}` : '';
+    $('#hud-wave-total').textContent = Number.isFinite(maxWaves(run)) ? `/ ${maxWaves(run)}` : '';
     $('#boss-bar').hidden = true;
     updateTouchUi();
     renderHudTeam();
@@ -299,7 +368,7 @@ const Engine = (() => {
     run.mpWave = 0;
     if (isBossWave(run.wave)) {
       spawnBoss(run);
-      banner(`¡JEFE! · ${dex(run.boss.id).name.toUpperCase()}`, 'boss');
+      banner(`¡JEFE! · ${dex(run.boss.id).name.toUpperCase()} · ${BOSS_STYLES[run.boss.style].name.toUpperCase()}`, 'boss');
       Sound.play('boss');
       haptic([60, 50, 60, 50, 120]);
     } else {
@@ -318,7 +387,7 @@ const Engine = (() => {
     report(run, 'run-wave', { wave: run.wave, pickups: run.pickupCoins || 0 });
     run.pickupCoins = 0;
     renderHeader();
-    if (run.mode === 'challenge' && run.wave >= CHALLENGE_WAVES) return finish(true);
+    if (run.wave >= maxWaves(run)) return finish(true);
     const bonus = Math.round((4 + run.wave) * mpMultiplier(run));
     addMp(run, bonus);
     run.player.hp = Math.min(run.player.maxHp, run.player.hp + 10);
@@ -370,33 +439,35 @@ const Engine = (() => {
   }
 
   function spawnEnemy(run) {
-    const data = pick(enemyPool(run.wave));
+    const rng = rngFor(run, `rival:${run.wave}:${run.spawned}`);
+    const data = pickFrom(rng, enemyPool(run.wave));
     const kind = kindFor(data, run.wave);
     const k = ENEMY_KINDS[kind];
     const rarity = RARITIES[data.rarity];
     const r = 13 + Math.min(run.wave * 0.12, 6) + k.size + rarity.enemySize * 0.6;
     const pos = spawnPoint(run, r + 6);
-    const hp = enemyHp(run) * k.hp * rarity.enemyHp;
+    const hp = enemyHp(run) * k.hp * rarity.enemyHp * mod(run, 'enemyHp');
     run.enemies.push({
       id: data.id, types: data.types, kind, rarity: data.rarity, x: pos.x, y: pos.y, r, hp, maxHp: hp,
-      speed: (44 + Math.random() * 16 + run.wave * 1.4) * k.speed * rarity.enemySpeed * run.diff.speed,
+      speed: (44 + Math.random() * 16 + run.wave * 1.4) * k.speed * rarity.enemySpeed * run.diff.speed * mod(run, 'enemySpeed'),
       dmg: rarity.enemyDamage, mp: k.mp * rarity.enemyMp,
       flash: 0, slow: 0, slowPct: 0, shootTimer: rand(1.5, 3), facing: 1, wobble: Math.random() * 6
     });
   }
 
   function spawnBoss(run) {
-    const options = BOSS_IDS[run.wave] || POKEDEX.filter(d => d.rarity === 'legendary' || d.stage === 'f').map(d => d.id);
-    const id = pick(options);
+    const id = run.nextBoss || chooseBoss(run, run.wave);
+    run.nextBoss = null;
     const data = dex(id);
-    const hp = (70 + run.wave * 28 + run.wave * run.wave * 0.6) * run.diff.hp;
+    const hp = (70 + run.wave * 28 + run.wave * run.wave * 0.6) * run.diff.hp * mod(run, 'enemyHp');
     run.boss = {
       id, types: data.types, kind: 'boss', boss: true, x: run.player.x, y: Math.max(arenaBox(run).t + 40, run.player.y - Math.min(260, (run.viewH || 600) * 0.38)), r: 34, hp, maxHp: hp,
-      speed: (34 + run.wave * 0.6) * run.diff.speed, dmg: 1, mp: 3,
-      flash: 0, slow: 0, slowPct: 0, shootTimer: 2.5, facing: 1, wobble: 0, phase: 0
+      speed: (34 + run.wave * 0.6) * run.diff.speed * mod(run, 'enemySpeed'), dmg: 1, mp: 3,
+      flash: 0, slow: 0, slowPct: 0, shootTimer: 2.5, facing: 1, wobble: 0, phase: 0,
+      style: bossStyle(id), special: 4, charging: 0, dashing: 0, dashX: 0, dashY: 0
     };
     run.enemies.push(run.boss);
-    $('#boss-name').textContent = `${data.name.toUpperCase()} · JEFE`;
+    $('#boss-name').textContent = `${data.name.toUpperCase()} · ${BOSS_STYLES[run.boss.style].name.toUpperCase()}`;
     $('#boss-bar').hidden = false;
   }
 
@@ -480,6 +551,7 @@ const Engine = (() => {
     run.kick.x *= settle; run.kick.y *= settle;
     const regen = (up.regen || 0) * 0.8;
     if (regen) player.hp = Math.min(player.maxHp, player.hp + regen * dt);
+    if (hasRelic(run, 'fury') && player.hp > 1) player.hp = Math.max(1, player.hp - dt);
 
     /* Aparición de rivales y paso al Centro Pokémon */
     if (run.waveBreak > 0) {
@@ -564,6 +636,13 @@ const Engine = (() => {
       if (e.boss) {
         e.phase = e.hp < e.maxHp * 0.5 ? 1 : 0;
         move = d > 120 ? 1 : 0.3;
+        bossSpecial(run, e, dt, dx / d, dy / d);
+        if (e.charging > 0) move = 0;
+        if (e.dashing > 0) {
+          move = 0;
+          e.x += e.dashX * 430 * dt;
+          e.y += e.dashY * 430 * dt;
+        }
       }
       const speed = e.speed * slowMult * (e.boss && e.phase ? 1.3 : 1);
       e.x += (dx / d) * speed * move * dt + Math.sin(run.time * 3 + e.wobble) * 8 * dt;
@@ -722,6 +801,41 @@ const Engine = (() => {
     else if (roll < 0.085) run.pickups.push({ x: enemy.x, y: enemy.y, kind: 'coin', value: 3, life: 12 });
   }
 
+  /* Ataques especiales de cada jefe */
+  function bossSpecial(run, e, dt, nx, ny) {
+    e.charging = Math.max(0, e.charging - dt);
+    e.dashing = Math.max(0, e.dashing - dt);
+    if (e.charging > 0 && e.charging - dt <= 0) { e.dashing = 0.65; Sound.play('wave'); }
+    e.special -= dt;
+    if (e.special > 0) return;
+    if (e.style === 'charge') {
+      e.charging = 0.9;          // se para y brilla: aviso antes de cargar
+      e.flash = 0.9;
+      e.dashX = nx; e.dashY = ny;
+      e.special = e.phase ? 3.6 : 5;
+    } else if (e.style === 'summon') {
+      const count = e.phase ? 4 : 3;
+      for (let i = 0; i < count; i++) {
+        spawnEnemy(run);
+        const minion = run.enemies[run.enemies.length - 1];
+        const a = i * Math.PI * 2 / count;
+        minion.x = e.x + Math.cos(a) * 60; minion.y = e.y + Math.sin(a) * 60;
+        keepInside(run, minion);
+      }
+      run.rings.push({ x: e.x, y: e.y, r: 10, max: 90, life: 0.4, color: TYPE_COLORS[e.types[0]] });
+      e.special = e.phase ? 5 : 7;
+    } else {
+      const color = TYPE_COLORS[e.types[0]];
+      const dmg = 6 * run.diff.damage * (1 + run.wave * 0.025);
+      for (let arm = 0; arm < 3; arm++) for (let i = 0; i < 6; i++) {
+        const a = run.time * 0.8 + arm * Math.PI * 2 / 3 + i * 0.16;
+        const v = 90 + i * 16;
+        run.enemyShots.push({ x: e.x, y: e.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 6, damage: dmg * 1.2, life: 6, color });
+      }
+      e.special = e.phase ? 4 : 5.5;
+    }
+  }
+
   function enemyShoot(run, e, armor) {
     const player = run.player;
     const dmg = 6 * run.diff.damage * (1 + run.wave * 0.025) * armor * e.dmg;
@@ -745,7 +859,7 @@ const Engine = (() => {
 
   function hurtPlayer(run, amount) {
     const player = run.player;
-    player.hp -= amount;
+    player.hp -= amount * (hasRelic(run, 'boots') ? 1.2 : 1);
     player.invuln = 0.6;
     if (settings().shake) run.shake = 7;
     burst(run, player.x, player.y, '#ed6b55', 6, 120);
@@ -950,9 +1064,11 @@ const Engine = (() => {
   function renderShop(run) {
     const next = run.wave + 1;
     $('#shop-kicker').textContent = run.wave ? `OLEADA ${run.wave} SUPERADA` : `PREPARACIÓN · ${ARENAS[run.arena].name.toUpperCase()}`;
+    if (isBossWave(next) && !run.nextBoss) run.nextBoss = chooseBoss(run, next);
+    const style = run.nextBoss && BOSS_STYLES[bossStyle(run.nextBoss)];
     $('#shop-sub').textContent = isBossWave(next)
-      ? '¡Cuidado! En la próxima oleada aparece un jefe. Prepárate bien.'
-      : 'Compra Pokémon (dos iguales evolucionan) y mejora al entrenador.';
+      ? `¡Se acerca ${dex(run.nextBoss).name}! ${style.name}: ${style.hint}`
+      : run.rule ? `Reto semanal «${run.rule.name}»: ${run.rule.text}` : 'Compra Pokémon (dos iguales evolucionan) y mejora al entrenador.';
     $('#shop-mp').textContent = run.mp;
     $('#shop-earned').textContent = `+${run.mpWave} esta oleada`;
     $('#shop-next').textContent = run.mode === 'challenge' ? `Siguiente: oleada ${next} de ${CHALLENGE_WAVES}${isBossWave(next) ? ' · ¡JEFE!' : ''}` : `Siguiente: oleada ${next}${isBossWave(next) ? ' · ¡JEFE!' : ''}`;
@@ -960,7 +1076,7 @@ const Engine = (() => {
     const offers = run.offers.map((o, i) => {
       const data = dex(o.id), price = monPrice(o.id, run.wave);
       const same = run.members.find(m => m.id === o.id && m.stars === 0 && canMerge(m));
-      const full = !same && run.members.length >= TEAM_SIZE;
+      const full = !same && run.members.length >= teamMax(run);
       const note = same ? (data.evolvesTo.length ? `⇪ Fusión → ${data.evolvesTo.map(t => dex(t).name).join(' / ')}` : '★ Fusión: +30 % de daño') : full ? 'Equipo lleno' : `${ATTACK_STYLES[attackStyle(o.id)].name} · ${typeName(data.types[0])}`;
       return `<button class="offer${same ? ' merge' : ''}" style="--type:${TYPE_COLORS[data.types[0]]}" data-buy="offer:${i}" ${o.sold || full || run.mp < price ? 'disabled' : ''}>
         ${o.sold ? '<span class="offer-sold">VENDIDO</span>' : ''}
@@ -975,9 +1091,13 @@ const Engine = (() => {
       return `<div class="run-mon" style="--type:${m.color}">${spriteImg(m.id, '', false)}<span><b>${m.data.name}${stars}</b><small>${m.stats.dps.toFixed(1)} daño/s · ${m.styleDef.name}</small></span>
         ${run.members.length > 1 ? `<button class="btn btn-light btn-small" data-buy="sell:${i}" title="Vender por ${refund} MP">Vender ${refund}</button>` : ''}</div>`;
     }).join('');
-    $('#shop-team').innerHTML = `<div class="offers">${offers}</div>
+    const relic = run.relicOffer && RELICS.find(r => r.id === run.relicOffer.id);
+    const relicHtml = relic ? `<button class="relic-offer" data-buy="relic" ${run.relicOffer.sold || run.mp < relicCost(relic, run.wave) ? 'disabled' : ''}>
+        <span class="relic-icon">${relic.icon}</span><span><b>${run.relicOffer.sold ? 'Comprado · ' : 'OBJETO ARRIESGADO · '}${relic.name}</b><small>${relic.text}</small></span><span class="offer-price">${relicCost(relic, run.wave)} MP</span></button>` : '';
+    const owned = run.relics.length ? `<p class="relic-owned">Objetos: ${run.relics.map(id => { const r = RELICS.find(x => x.id === id); return `<span title="${r.text}">${r.icon} ${r.name}</span>`; }).join(' ')}</p>` : '';
+    $('#shop-team').innerHTML = `${relicHtml}${owned}<div class="offers">${offers}</div>
       <div class="offers-bar"><button class="btn btn-dark btn-small" data-buy="reroll" ${run.mp < reroll ? 'disabled' : ''}>↻ Nuevas ofertas · ${reroll} MP</button><small>Dos Pokémon iguales se fusionan y evolucionan.</small></div>
-      <h3 class="run-team-title">Tu equipo (${run.members.length}/${TEAM_SIZE})</h3><div class="run-team">${team}</div>`;
+      <h3 class="run-team-title">Tu equipo (${run.members.length}/${teamMax(run)})</h3><div class="run-team">${team}</div>`;
 
     const player = run.player;
     $('#shop-trainer').innerHTML = `<p class="shop-hp">PS <b>${Math.ceil(player.hp)}/${player.maxHp}</b></p>` + UPGRADES.map(u => {
@@ -989,7 +1109,8 @@ const Engine = (() => {
     const cost = potionCost(run.wave);
     const full = player.hp >= player.maxHp;
     potion.innerHTML = `✚ Poción <small>${full ? 'PS al máximo' : `+50 % PS · ${cost} MP`}</small>`;
-    potion.disabled = full || run.mp < cost;
+    potion.disabled = full || run.mp < cost || mod(run, 'noPotion', false);
+    if (mod(run, 'noPotion', false)) potion.innerHTML = '✚ Poción <small>No hay pociones esta semana</small>';
   }
 
   function setShopTab(tab) {
@@ -1013,16 +1134,19 @@ const Engine = (() => {
       if (!o || o.sold) return;
       const price = monPrice(o.id, run.wave);
       const same = run.members.find(m => m.id === o.id && m.stars === 0 && canMerge(m));
-      if (run.mp < price || (!same && run.members.length >= TEAM_SIZE)) return Sound.play('error');
+      if (run.mp < price || (!same && run.members.length >= teamMax(run))) return Sound.play('error');
       run.mp -= price;
       o.sold = true;
       const notes = [];
+      let merged = same;
       if (same) { same.paid += price; notes.push(mergeInto(run, same)); }
-      else { const m = makeMember(o.id, ownerOf(o.id), run.members.length); m.paid = price; run.members.push(m); }
+      else { const m = makeMember(o.id, ownerOf(o.id), run.members.length); m.paid = price; run.members.push(m); merged = m; }
+      const before = run.members.length;
       settleMerges(run, notes);
+      if (run.members.length < before) merged = run.members.reduce((best, m) => (m.data.stage === 'f' || m.stars > best.stars ? m : best), run.members[0]);
       refreshTeam(run);
       renderHudTeam();
-      if (notes.length) { toast(notes.join(' '), 'success'); Sound.play('level'); haptic([20, 30, 40]); }
+      if (notes.length) { toast(notes.join(' '), 'success'); celebrate(merged, notes[notes.length - 1].replace(/^¡|!$/g, '')); }
     } else if (kind === 'sell') {
       const i = Number(a), m = run.members[i];
       if (!m || run.members.length <= 1) return;
@@ -1031,6 +1155,15 @@ const Engine = (() => {
       run.members.splice(i, 1);
       refreshTeam(run);
       renderHudTeam();
+    } else if (kind === 'relic') {
+      const relic = run.relicOffer && !run.relicOffer.sold && RELICS.find(r => r.id === run.relicOffer.id);
+      if (!relic || run.mp < relicCost(relic, run.wave)) return Sound.play('error');
+      run.mp -= relicCost(relic, run.wave);
+      run.relicOffer.sold = true;
+      run.relics.push(relic.id);
+      applyRelic(run, relic.id);
+      refreshTeam(run);
+      toast(`${relic.icon} ${relic.name}: ${relic.text}`, 'success');
     } else if (kind === 'reroll') {
       const cost = rerollCost(run.wave, run.rerolls);
       if (run.mp < cost) return Sound.play('error');
@@ -1058,7 +1191,7 @@ const Engine = (() => {
     if (!run || !run.upgrading) return;
     const cost = potionCost(run.wave);
     const player = run.player;
-    if (player.hp >= player.maxHp || run.mp < cost) return Sound.play('error');
+    if (player.hp >= player.maxHp || run.mp < cost || mod(run, 'noPotion', false)) return Sound.play('error');
     run.mp -= cost;
     player.hp = Math.min(player.maxHp, player.hp + player.maxHp * 0.5);
     Sound.play('heal');
@@ -1107,7 +1240,7 @@ const Engine = (() => {
     p.stats.bosses += run.bossesDefeated;
     p.stats.playTime += run.time;
     p.stats.synergy = Math.max(p.stats.synergy || 0, run.synergy.count);
-    if (victory) p.stats.wins++;
+    if (victory && run.mode === 'challenge') p.stats.wins++;
 
     /* Experiencia permanente para el equipo */
     /* La experiencia va al Pokémon de tu caja de cada línea (no a las evoluciones de la partida) */
@@ -1121,7 +1254,17 @@ const Engine = (() => {
       const xp = abandoned ? 0 : Math.round(reachedWave * 4 + m.kills * 1.2 + (victory ? 30 : 0));
       return { m, xp, ...grantPokemonXp(m.id, xp) };
     });
-    report(run, 'run-finish', { victory, abandoned, synergy: run.synergy.count, bosses: run.bossesDefeated, time: Math.round(run.time), owners: [...byOwner.values()].map(({ m }) => ({ id: m.id, kills: m.kills })) });
+    const summary = { mode: run.mode, difficulty: run.diffKey, reached: reachedWave, kills: run.kills, merges: run.merges, stars: run.bestStars, bosses: run.bossesDefeated, abandoned, victory, team: App.profile.team.slice() };
+    const before = Meta.ensure(p) && JSON.parse(JSON.stringify(p.missions));
+    if (App.account === GUEST_ID) Meta.applyRun(p, summary);
+    report(run, 'run-finish', {
+      victory, abandoned, synergy: run.synergy.count, bosses: run.bossesDefeated, time: Math.round(run.time), merges: run.merges, stars: run.bestStars,
+      owners: [...byOwner.values()].map(({ m }) => ({ id: m.id, kills: m.kills })),
+      members: run.members.map(m => ({ id: m.id, stars: m.stars })), upgrades: run.upgrades
+    });
+    /* Cuentas: cuando el servidor responde, se muestran las misiones que avanzaron */
+    const showAlmost = () => { if (App.run === run || !$('#result-overlay').hidden) $('#result-almost').innerHTML = almostHtml(run, reachedWave, gains, before, summary); };
+    if (run.sync) run.sync.then(d => { if (d && d.weeklyReward) summary.weeklyReward = d.weeklyReward; showAlmost(); });
     const unlocked = checkAchievements();
     renderHeader();
     Sound.play(victory ? 'win' : 'lose');
@@ -1133,7 +1276,7 @@ const Engine = (() => {
     $('#shop-overlay').hidden = true;
     $('#countdown').hidden = true;
     $('#result-icon').textContent = victory ? '♛' : abandoned ? '⚑' : '♥';
-    $('#result-kicker').textContent = victory ? 'RETO COMPLETADO' : abandoned ? 'PARTIDA ABANDONADA' : 'FIN DE LA PARTIDA';
+    $('#result-kicker').textContent = victory ? (run.mode === 'weekly' ? `RETO SEMANAL · ${run.rule.name.toUpperCase()}` : 'RETO COMPLETADO') : abandoned ? 'PARTIDA ABANDONADA' : `FIN DE LA PARTIDA · ${MODES[run.mode].name.toUpperCase()}`;
     $('#result-title').textContent = victory ? '¡Victoria!' : reachedWave > run.prevBest ? '¡Nuevo récord!' : '¡Buen combate!';
     $('#result-stats').innerHTML = [
       ['Superadas', reachedWave], ['Derrotados', run.kills], ['Tiempo', formatTime(run.time)], ['Fichas', `+${run.coins}`], ['MP ganados', run.mpTotal]
@@ -1152,9 +1295,32 @@ const Engine = (() => {
         ${canEvolve ? '<span class="evolve-ready">¡Puede evolucionar!</span>' : ''}
       </div>`;
     }).join('');
+    $('#result-almost').innerHTML = almostHtml(run, reachedWave, gains, before, summary);
     $('#result-unlocks').innerHTML = unlocked.length ? unlocked.map(a => `<span class="unlock">${a.icon} <b>${a.name}</b> +${a.reward} ✦</span>`).join('') : '';
     $('#result-overlay').hidden = false;
     setTimeout(() => $('#again-button').focus(), 50);
+  }
+
+  /* «Casi lo consigues»: récord cercano, Pokémon a punto de subir y misiones que avanzaron */
+  function almostHtml(run, reached, gains, missionsBefore, summary) {
+    const p = App.profile;
+    const lines = [];
+    if (summary.weeklyReward) lines.push(`✪ <b>¡Reto semanal superado!</b> +${summary.weeklyReward} fichas`);
+    if (!summary.victory && reached < run.prevBest && run.prevBest - reached <= 3) lines.push(`⚑ Te faltaron <b>${run.prevBest - reached + 1} oleada${run.prevBest - reached ? 's' : ''}</b> para batir tu récord (${run.prevBest}).`);
+    else if (reached > run.prevBest) lines.push(`⚑ <b>¡Nuevo récord!</b> Oleada ${reached}.`);
+    const close = gains.map(g => ({ g, lvl: pokemonLevel(g.m.id) })).filter(x => x.lvl.level < MAX_POKEMON_LEVEL)
+      .map(x => ({ ...x, left: xpForLevel(x.lvl.level) - x.lvl.xp })).sort((a, b) => a.left - b.left)[0];
+    if (close && close.left <= 40) lines.push(`⇧ <b>${close.g.m.data.name}</b> está a ${close.left} EXP de subir al nivel ${close.lvl.level + 1}.`);
+    const ms = Meta.ensure(p).missions;
+    dailyMissions().forEach(m => {
+      const was = (missionsBefore && missionsBefore.progress[m.id]) || 0, now = ms.progress[m.id] || 0;
+      if (ms.claimed.includes(m.id)) return;
+      if (now >= m.n && was < m.n) lines.push(`☑ <b>Misión completada:</b> ${m.text} · reclama +${m.reward} ✦ en Inicio`);
+      else if (now > was) lines.push(`☐ ${m.text}: ${now}/${m.n}`);
+    });
+    const t = trainerLevel(p.trainerXp || 0);
+    lines.push(`★ Entrenador nivel ${t.level} · ${t.xp}/${t.next} EXP`);
+    return lines.map(l => `<p>${l}</p>`).join('');
   }
 
   /* keepScreen: al pulsar "Jugar otra vez" no se sale de pantalla completa */
@@ -2090,7 +2256,7 @@ const Engine = (() => {
       if (e.boss) setMonClass(e.sprite, 'enraged', Boolean(e.phase));
     }
     run.members.forEach((m, i) => {
-      if (!m.sprite) m.sprite = createMon(m.id, 'member', 14);
+      if (!m.sprite) { m.sprite = createMon(m.id, 'member', 14); if (m.shiny) m.sprite.el.classList.add('shiny'); }
       const pos = memberPosition(run, i, now);
       const bob = (Math.sin(t * 4 + i * 1.3) + 1) * 2;
       const kick = m.kick > 0 ? m.kick / 0.18 : 0;

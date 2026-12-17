@@ -379,3 +379,78 @@ button, a, label, select, input, .mon-tile, .team-slot, .hero-mon, .reveal-mon {
 .train-icon.train-line img { width: 34px; height: 34px; margin: 0 -6px; image-rendering: pixelated; }
 .train-item:has(.train-line) { grid-template-columns: auto 1fr auto; }
 @media (max-height: 500px) and (orientation: landscape) { .offer img { width: 48px; height: 48px; } .offer small { min-height: 0; } }
+
+/* ==========================================================================
+   Metajuego: nivel, misiones, racha, colección, clasificación, variocolores,
+   objetos arriesgados, celebraciones y «casi lo consigues»
+   ========================================================================== */
+.meta-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 16px; margin: 16px 0; }
+@media (max-width: 760px) { .meta-row { grid-template-columns: 1fr; } }
+.trainer-card .progress-bar { margin: 10px 0 6px; }
+.mission-list { display: grid; gap: 10px; margin-top: 10px; }
+.mission { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.mission > span { flex: 1; display: grid; gap: 4px; min-width: 0; }
+.mission .progress-bar { height: 6px; }
+.mission small { color: var(--muted, #6b746f); }
+.mission em { font-style: normal; font-weight: 800; color: var(--lime-dark); white-space: nowrap; }
+.mission.done { opacity: 0.55; }
+.mission.claimable { border-color: var(--lime-dark); background: rgba(201, 241, 91, 0.12); }
+
+.streak { display: flex; gap: 6px; margin: 4px 0 10px; }
+.streak i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line); font: 800 12px var(--font-display); font-style: normal; }
+.streak i.got { background: var(--lime); border-color: var(--lime-dark); color: var(--ink); }
+.streak i.today { border-color: var(--lime-dark); animation: wiggle 2.5s infinite; }
+
+.goal-mons { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 4px; }
+.goal-mons i { width: 30px; height: 30px; }
+.goal-mons i img { width: 100%; height: 100%; image-rendering: pixelated; }
+.goal-mons i.missing img { filter: brightness(0) opacity(0.25); }
+
+.segmented { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--line-2, #eef0ec); margin-bottom: 14px; }
+.segmented-btn { border: 0; background: none; padding: 8px 16px; border-radius: 999px; font-weight: 800; cursor: pointer; }
+.segmented-btn.active { background: var(--ink); color: var(--lime); }
+.weekly-card { margin-bottom: 16px; }
+.weekly-card .btn { margin-top: 10px; margin-right: 6px; }
+.ranking-list { display: grid; gap: 8px; }
+.rank-row { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card); }
+.rank-row.me { border-color: var(--lime-dark); box-shadow: 0 0 0 2px rgba(201, 241, 91, 0.4); }
+.rank-row summary { display: flex; align-items: center; gap: 12px; padding: 12px 14px; cursor: pointer; list-style: none; }
+.rank-row summary::-webkit-details-marker { display: none; }
+.rank-pos { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: var(--lime); font-family: var(--font-display); }
+.rank-row:nth-child(1) .rank-pos { background: #e8c547; color: var(--ink); }
+.rank-row:nth-child(2) .rank-pos { background: #c7ccd1; color: var(--ink); }
+.rank-row:nth-child(3) .rank-pos { background: #d39a63; color: var(--ink); }
+.rank-name { flex: 1; font-weight: 800; overflow: hidden; text-overflow: ellipsis; }
+.rank-diff { font-size: 12px; color: var(--muted, #6b746f); }
+.rank-detail { padding: 0 14px 14px; display: grid; gap: 8px; }
+.rank-team, .rank-ups { display: flex; flex-wrap: wrap; gap: 6px; }
+.rank-mon { position: relative; width: 48px; height: 48px; }
+.rank-mon img { width: 100%; height: 100%; image-rendering: pixelated; }
+.rank-mon em { position: absolute; bottom: -2px; right: 0; color: #e8a417; font-style: normal; font-size: 12px; }
+.empty-note { padding: 20px; text-align: center; color: var(--muted, #6b746f); }
+
+/* Variocolores: otros colores y un destello */
+.sprite.shiny, .mon.shiny img { filter: hue-rotate(150deg) saturate(1.35) drop-shadow(0 0 4px rgba(255, 236, 140, 0.9)); }
+.shiny-chip { background: #e8c547; color: var(--ink); }
+
+/* Objetos arriesgados en la tienda */
+.relic-offer { display: flex; align-items: center; gap: 12px; width: 100%; margin-bottom: 10px; padding: 12px 14px; border: 2px dashed #e8a417; border-radius: var(--radius-sm); background: rgba(232, 197, 71, 0.12); text-align: left; cursor: pointer; color: inherit; }
+.relic-offer:disabled { opacity: 0.55; cursor: default; }
+.relic-offer > span:nth-child(2) { flex: 1; display: grid; }
+.relic-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: #e8a417; color: var(--ink); font-size: 20px; }
+.relic-owned { margin: 0 0 10px; font-size: 13px; }
+.relic-owned span { display: inline-block; margin-right: 8px; font-weight: 800; }
+
+/* Celebración de fusiones */
+.celebrate { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 30; background: radial-gradient(circle, rgba(255, 255, 255, 0.55), transparent 60%); animation: celebrate-bg 1.7s ease-out forwards; }
+.celebrate-card { display: grid; justify-items: center; gap: 6px; padding: 20px 28px; border-radius: 18px; background: var(--ink); color: #fff; box-shadow: 0 0 0 4px var(--type), 0 20px 60px rgba(0, 0, 0, 0.5); animation: celebrate-pop 1.7s cubic-bezier(.2, 1.6, .4, 1) forwards; }
+.celebrate-card img { width: 120px; height: 120px; image-rendering: pixelated; }
+.celebrate-card b { font: 900 22px var(--font-display); color: var(--lime); text-align: center; }
+.celebrate-card small { color: #e8c547; font-size: 18px; }
+.celebrate.is-shiny .celebrate-card b::after { content: ' ✧ ¡variocolor!'; color: #e8c547; }
+@keyframes celebrate-pop { 0% { transform: scale(0.3) rotate(-8deg); opacity: 0; } 18% { transform: scale(1.08) rotate(2deg); opacity: 1; } 30% { transform: scale(1); } 85% { opacity: 1; } 100% { transform: scale(0.95); opacity: 0; } }
+@keyframes celebrate-bg { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+
+/* «Casi lo consigues» */
+.result-almost { display: grid; gap: 4px; margin: 10px 0; text-align: left; font-size: 14px; }
+.result-almost p { margin: 0; padding: 6px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); }

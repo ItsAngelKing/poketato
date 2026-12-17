@@ -299,15 +299,8 @@ function bindEvents() {
 
   /* Inicio */
   on('#quick-play', 'click', () => Engine.start());
-  on('#daily-button', 'click', () => {
-    if (App.profile.lastDaily === todayKey()) return;
-    App.profile.lastDaily = todayKey();
-    addCoins(DAILY_REWARD);
-    commit('daily');
-    Sound.play('coin');
-    toast(`+${DAILY_REWARD} fichas. ¡Hasta mañana!`, 'success');
-    renderHome();
-  });
+  on('#daily-button', 'click', () => Meta.claimDaily());
+  Meta.bind();
   on('#tip-next', 'click', () => { App.tipIndex++; $('#tip-copy').textContent = TIPS[App.tipIndex % TIPS.length]; });
 
   /* Preparar partida */

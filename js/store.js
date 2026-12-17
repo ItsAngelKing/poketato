@@ -49,7 +49,8 @@ const Store = (() => {
       collection: [...STARTERS], team: [...STARTERS], coins: START_COINS, bestWave: 0, totalWaves: 0,
       settings: defaultSettings(), levels: {},
       stats: { runs: 0, wins: 0, kills: 0, bosses: 0, evolutions: 0, playTime: 0, synergy: 0, pulls: 0 },
-      achievements: [], lastDaily: null, seenTutorial: false, recentPulls: [], claimed: [], training: { lines: {} }
+      achievements: [], lastDaily: null, seenTutorial: false, recentPulls: [], claimed: [], training: { lines: {} },
+      streak: { count: 0, last: null }, trainerXp: 0, shiny: [], dexClaimed: [], weekly: { week: '', done: false }, missions: { day: '', progress: {}, claimed: [] }
     };
   }
 
@@ -101,6 +102,13 @@ const Store = (() => {
       const base = LEGACY_TRAINER_BASE[key];
       for (let i = 0; i < Math.min(10, Math.floor(num(r, 0))); i++) if (base) profile.coins += trainingCost(base, i);
     });
+    /* Metajuego (los datos de invitado se pueden tocar en el navegador: solo le afectan a él) */
+    if (saved.streak && typeof saved.streak === 'object') profile.streak = { count: Math.max(0, Math.floor(num(saved.streak.count, 0))), last: typeof saved.streak.last === 'string' ? saved.streak.last : null };
+    profile.trainerXp = Math.max(0, num(saved.trainerXp, 0));
+    if (Array.isArray(saved.shiny)) profile.shiny = saved.shiny.filter(id => profile.collection.includes(id));
+    if (Array.isArray(saved.dexClaimed)) profile.dexClaimed = saved.dexClaimed.filter(id => META.dexGoals.some(g => g.id === id));
+    if (saved.weekly && typeof saved.weekly === 'object') profile.weekly = { week: String(saved.weekly.week || ''), done: Boolean(saved.weekly.done) };
+    if (saved.missions && typeof saved.missions === 'object' && saved.missions.progress && Array.isArray(saved.missions.claimed)) profile.missions = { day: String(saved.missions.day || ''), progress: { ...saved.missions.progress }, claimed: saved.missions.claimed.filter(x => typeof x === 'string') };
     return profile;
   }
 

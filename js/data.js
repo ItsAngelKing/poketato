@@ -37,7 +37,9 @@ const DIFFICULTIES = {
 
 const MODES = {
   challenge: { name: 'Reto', icon: '◷', text: `Supera ${CHALLENGE_WAVES} oleadas y derrota al jefe final.` },
-  endless:   { name: 'Sin límite', icon: '∞', text: 'Sobrevive todo lo que puedas. Sin final.' }
+  endless:   { name: 'Sin límite', icon: '∞', text: 'Sobrevive todo lo que puedas. Sin final. Cuenta para la clasificación semanal.' },
+  daily:     { name: 'Semilla del día', icon: '☀', text: 'La misma partida para todos hoy (mapa, rivales y ofertas). Dificultad Normal, sin final. Tiene su propia clasificación.' },
+  weekly:    { name: 'Reto semanal', icon: '✪', text: 'Reglas especiales que cambian cada lunes. Dificultad Normal. Supera las oleadas para ganar el premio de la semana.' }
 };
 
 /* ---------------------------------------------------------------------------
@@ -184,6 +186,106 @@ const STAGE_TECH = { b: 0, m: 1, f: 2, s: 1, l: 2 };   // la Técnica del ataque
 
 const upgradeCost = (upgrade, rank) => Math.round(upgrade.base * (rank + 1) * (1 + rank * 0.15));
 const potionCost = wave => 12 + wave * 3;
+
+/* ---------------------------------------------------------------------------
+   METAJUEGO: misiones diarias, racha, nivel de entrenador, variocolores,
+   retos semanales y colección por tramos.
+   Está en JSON a propósito: el servidor lo lee tal cual (una sola fuente).
+   ------------------------------------------------------------------------ */
+const META = {
+  "missionsPerDay": 3,
+  "missions": [
+    {"id": "wave6", "text": "Llega a la oleada 6", "kind": "wave", "n": 6, "reward": 60},
+    {"id": "wave10", "text": "Llega a la oleada 10", "kind": "wave", "n": 10, "reward": 100},
+    {"id": "hard5", "text": "Llega a la oleada 5 en Difícil", "kind": "wave", "n": 5, "diff": "hard", "reward": 90},
+    {"id": "kills80", "text": "Derrota a 80 Pokémon en una partida", "kind": "kills", "n": 80, "reward": 70},
+    {"id": "killsDay", "text": "Derrota a 250 Pokémon hoy", "kind": "killsDay", "n": 250, "reward": 90},
+    {"id": "runs3", "text": "Juega 3 partidas", "kind": "runs", "n": 3, "reward": 60},
+    {"id": "boss1", "text": "Derrota a un jefe", "kind": "boss", "n": 1, "reward": 80},
+    {"id": "merge3", "text": "Fusiona 3 veces en una partida", "kind": "merges", "n": 3, "reward": 70},
+    {"id": "star1", "text": "Consigue un Pokémon ★ en una partida", "kind": "stars", "n": 1, "reward": 90},
+    {"id": "pull1", "text": "Invoca un Pokémon", "kind": "pulls", "n": 1, "reward": 40},
+    {"id": "seed1", "text": "Juega la semilla del día", "kind": "mode", "mode": "daily", "n": 1, "reward": 60},
+    {"id": "mono5", "text": "Llega a la oleada 5 con un equipo de un solo tipo", "kind": "mono", "n": 5, "reward": 100}
+  ],
+  "streak": [80, 90, 100, 110, 120, 140, 0],
+  "trainer": {"perWave": 10, "perKill": 1, "base": 100, "step": 60, "maxLevel": 50},
+  "titles": [
+    {"level": 1, "title": "Entrenador novato", "color": "#7d8a80"},
+    {"level": 3, "title": "Entrenador", "color": "#3f8f6b"},
+    {"level": 6, "title": "As de Kanto", "color": "#4a6fd1"},
+    {"level": 10, "title": "Líder de gimnasio", "color": "#a33ea1"},
+    {"level": 15, "title": "Alto Mando", "color": "#c48a12"},
+    {"level": 25, "title": "Campeón", "color": "#d1453b"}
+  ],
+  "shinyChance": 64,
+  "weeklyWaves": 15,
+  "weeklyReward": 250,
+  "weekly": [
+    {"id": "rapidos", "name": "Pies ligeros", "text": "Los rivales van un 40 % más rápido.", "enemySpeed": 1.4},
+    {"id": "cartera", "name": "Cartera llena", "text": "Empiezas con 100 MP, pero los rivales tienen un 40 % más de vida.", "startMp": 100, "enemyHp": 1.4},
+    {"id": "cristal", "name": "Cristal", "text": "Tienes la mitad de PS y no hay pociones, pero tu equipo pega un 35 % más.", "playerHp": 0.5, "noPotion": true, "damage": 1.35},
+    {"id": "muralla", "name": "Muralla", "text": "Rivales con el doble de vida, pero un 25 % más lentos.", "enemyHp": 2, "enemySpeed": 0.75}
+  ],
+  "dexGoals": [
+    {"id": "starters", "name": "Los tres iniciales", "ids": [1, 4, 7], "reward": 80},
+    {"id": "starter-lines", "name": "Líneas iniciales completas", "ids": [1, 2, 3, 4, 5, 6, 7, 8, 9], "reward": 250},
+    {"id": "eevee", "name": "Familia Eevee", "ids": [133, 134, 135, 136], "reward": 200},
+    {"id": "fossils", "name": "Fósiles", "ids": [138, 139, 140, 141, 142], "reward": 250},
+    {"id": "birds", "name": "Aves legendarias", "ids": [144, 145, 146], "reward": 400},
+    {"id": "type-fire", "name": "Todos los de tipo Fuego", "type": "fire", "reward": 200},
+    {"id": "type-water", "name": "Todos los de tipo Agua", "type": "water", "reward": 300},
+    {"id": "type-grass", "name": "Todos los de tipo Planta", "type": "grass", "reward": 200},
+    {"id": "type-electric", "name": "Todos los de tipo Eléctrico", "type": "electric", "reward": 200},
+    {"id": "type-psychic", "name": "Todos los de tipo Psíquico", "type": "psychic", "reward": 200},
+    {"id": "type-dragon", "name": "Todos los de tipo Dragón", "type": "dragon", "reward": 250},
+    {"id": "dex-40", "name": "40 registrados", "count": 40, "reward": 150},
+    {"id": "dex-100", "name": "100 registrados", "count": 100, "reward": 350}
+  ]
+};
+
+/* Fechas del juego: siempre la hora de Madrid, igual que el servidor */
+const madridDate = (d = new Date()) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+/* Semana ISO (AAAA-Www) de una fecha AAAA-MM-DD */
+function isoWeek(day = madridDate()) {
+  const d = new Date(`${day}T12:00:00Z`);
+  const dow = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - dow + 3);
+  const year = d.getUTCFullYear();
+  const jan4 = new Date(Date.UTC(year, 0, 4));
+  const week = 1 + Math.round(((d - jan4) / 86400000 - 3 + ((jan4.getUTCDay() + 6) % 7)) / 7);
+  return { year, week, key: `${year}-W${String(week).padStart(2, '0')}` };
+}
+/* Hash y sorteo deterministas: el servidor hace exactamente lo mismo */
+function textHash(text) { let h = 0; for (const c of text) h = (Math.imul(h, 31) + c.codePointAt(0)) | 0; return h; }
+function dailyMissions(day = madridDate()) {
+  const ids = META.missions.map(m => m.id);
+  let x = textHash(`misiones:${day}`) & 0x7fffffff;
+  for (let i = ids.length - 1; i > 0; i--) {
+    x = (Math.imul(x, 1103515245) + 12345) & 0x7fffffff;
+    const j = x % (i + 1);
+    [ids[i], ids[j]] = [ids[j], ids[i]];
+  }
+  return ids.slice(0, META.missionsPerDay).map(id => META.missions.find(m => m.id === id));
+}
+const weeklyRule = (week = isoWeek()) => META.weekly[(week.year * 53 + week.week) % META.weekly.length];
+const trainerLevelXp = level => META.trainer.base + (level - 1) * META.trainer.step;
+function trainerLevel(xp) {
+  let level = 1;
+  while (level < META.trainer.maxLevel && xp >= trainerLevelXp(level)) { xp -= trainerLevelXp(level); level++; }
+  return { level, xp, next: trainerLevelXp(level) };
+}
+const trainerTitle = level => META.titles.filter(t => t.level <= level).pop();
+function dexGoalIds(goal) {
+  if (goal.ids) return goal.ids;
+  if (goal.type) return POKEDEX.filter(d => d.types.includes(goal.type)).map(d => d.id);
+  return null;
+}
+function dexGoalProgress(goal, collection) {
+  const ids = dexGoalIds(goal);
+  if (!ids) return { have: Math.min(collection.length, goal.count), need: goal.count };
+  return { have: ids.filter(id => collection.includes(id)).length, need: ids.length };
+}
 
 /* Logros: comprobados al terminar partidas, invocar o evolucionar. */
 const ACHIEVEMENTS = [

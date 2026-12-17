@@ -29,7 +29,8 @@ const attackStyle = id => TYPE_ATTACK[dex(id).types[0]] || 'bolt';
 
 function spriteImg(id, className = '', lazy = true) {
   const data = dex(id);
-  return `<img class="sprite ${className}" src="${spriteUrl(id)}" alt="${data.name}" ${lazy ? 'loading="lazy"' : ''} onerror="this.classList.add('sprite-missing')" />`;
+  const shiny = typeof Meta !== 'undefined' && Meta.isShiny(id) ? ' shiny' : '';
+  return `<img class="sprite${shiny} ${className}" src="${spriteUrl(id)}" alt="${data.name}${shiny ? ' (variocolor)' : ''}" ${lazy ? 'loading="lazy"' : ''} onerror="this.classList.add('sprite-missing')" />`;
 }
 function typeChips(types) {
   return types.map(t => `<span class="type-chip" style="--type:${TYPE_COLORS[t]}">${typeName(t)}</span>`).join('');
@@ -283,7 +284,7 @@ function setView(view) {
 
 function renderView() {
   renderHeader();
-  ({ home: renderHome, play: renderPlay, team: renderTeam, gacha: renderGacha, progress: renderProgress, settings: renderSettings, admin: renderAdmin }[App.view] || renderHome)();
+  ({ home: renderHome, play: renderPlay, team: renderTeam, gacha: renderGacha, progress: renderProgress, ranking: Meta.renderRanking, settings: renderSettings, admin: renderAdmin }[App.view] || renderHome)();
 }
 
 function closeAccountMenu() {
@@ -305,6 +306,7 @@ function renderHeader() {
   const canPull = p.coins >= GACHA_COST && p.collection.length < DEX_SIZE;
   $('#gacha-badge').hidden = !canPull;
   $('#progress-badge').hidden = App.unseenAchievements === 0 && !App.profile.achievements.some(id => !App.profile.claimed.includes(id));
+  Meta.renderTrainer();
   const sound = $('#sound-toggle');
   sound.classList.toggle('muted', !p.settings.sound);
   sound.setAttribute('aria-label', p.settings.sound ? 'Desactivar sonido' : 'Activar sonido');
@@ -379,12 +381,8 @@ function renderHome() {
     ['PARTIDAS', p.stats.runs, `${fmt(p.stats.kills)} rivales derrotados`]
   ]);
 
-  const claimed = p.lastDaily === todayKey();
-  $('#daily-title').textContent = claimed ? '¡Recogida!' : `+${DAILY_REWARD} fichas`;
-  $('#daily-copy').textContent = claimed ? 'Vuelve mañana para conseguir más fichas gratis.' : 'Tu recompensa de hoy está lista. ¡Recógela!';
-  $('#daily-button').disabled = claimed;
-  $('#daily-button').textContent = claimed ? 'Vuelve mañana' : 'Recoger';
-  $('#daily-card').classList.toggle('is-ready', !claimed);
+  Meta.renderDaily();
+  Meta.renderMissions();
 
   const goal = nextGoal();
   if (goal) {
@@ -412,7 +410,7 @@ function renderPlay() {
   $('#mode-choices').innerHTML = Object.entries(MODES).map(([key, m]) => `
     <button class="choice${p.settings.mode === key ? ' active' : ''}" role="radio" aria-checked="${p.settings.mode === key}" data-mode="${key}">
       <span class="choice-icon">${m.icon}</span><span><b>${m.name}</b><small>${m.text}</small></span>
-      ${key === 'challenge' ? `<em>Recompensa final: ${Math.round(250 * DIFFICULTIES[p.settings.difficulty].reward)} fichas</em>` : `<em>Récord: oleada ${p.bestWave}</em>`}
+      ${key === 'challenge' ? `<em>Recompensa final: ${Math.round(250 * DIFFICULTIES[p.settings.difficulty].reward)} fichas</em>` : key === 'weekly' ? `<em>Esta semana: ${weeklyRule().name} · ${META.weeklyWaves} oleadas · +${META.weeklyReward} ✦</em>` : key === 'daily' ? `<em>Semilla ${madridDate()}</em>` : `<em>Récord: oleada ${p.bestWave}</em>`}
     </button>`).join('');
   $('#difficulty-choices').innerHTML = Object.entries(DIFFICULTIES).map(([key, d]) => `
     <button class="choice choice-small${p.settings.difficulty === key ? ' active' : ''}" role="radio" aria-checked="${p.settings.difficulty === key}" data-difficulty="${key}">
@@ -423,7 +421,8 @@ function renderPlay() {
       + Array.from({ length: TEAM_SIZE - p.team.length }, () => '<button class="mini-mon mini-empty" data-view="team" title="Añadir Pokémon">+</button>').join('')
     : '<button class="empty-team" data-view="team">Tu equipo está vacío. <b>Toca aquí para elegir Pokémon →</b></button>';
   renderSynergy($('#setup-synergy'));
-  $('#launch-summary').innerHTML = `<b>${MODES[p.settings.mode].name}</b> · ${DIFFICULTIES[p.settings.difficulty].name} · ${p.team.length} Pokémon`;
+  const fixed = ['daily', 'weekly'].includes(p.settings.mode);
+  $('#launch-summary').innerHTML = `<b>${MODES[p.settings.mode].name}</b> · ${fixed ? 'Normal (fija en este modo)' : DIFFICULTIES[p.settings.difficulty].name} · ${p.team.length} Pokémon`;
   $('#start-button').disabled = !p.team.length;
 }
 
@@ -670,7 +669,8 @@ function renderGacha() {
   const owned = new Set(p.collection);
   const remaining = r => POKEDEX.reduce((n, d) => n + (d.rarity === r && !owned.has(d.id) ? 1 : 0), 0);
   $('#gacha-odds').innerHTML = Object.entries(RARITIES).map(([key, r]) => `
-    <div class="odds-row"><span class="rarity-chip rarity-${key}">${r.name}</span><span class="odds-bar"><i style="width:${r.weight}%;background:${r.color}"></i></span><b>${r.weight} %</b><small>${remaining(key)} sin registrar</small></div>`).join('');
+    <div class="odds-row"><span class="rarity-chip rarity-${key}">${r.name}</span><span class="odds-bar"><i style="width:${r.weight}%;background:${r.color}"></i></span><b>${r.weight} %</b><small>${remaining(key)} sin registrar</small></div>`).join('')
+    + `<div class="odds-row"><span class="rarity-chip shiny-chip">✧ Variocolor</span><span class="odds-bar"><i style="width:${100 / META.shinyChance}%;background:#e8c547"></i></span><b>1/${META.shinyChance}</b><small>colores especiales, solo visual</small></div>`;
   $('#recent-pulls').innerHTML = p.recentPulls.length
     ? p.recentPulls.map(id => `<button class="recent" data-pokemon="${id}" title="${dex(id).name}">${spriteImg(id)}<span class="rarity-dot rarity-${dex(id).rarity}"></span></button>`).join('')
     : '<p class="muted">Aún no has invocado ningún Pokémon.</p>';
@@ -696,7 +696,7 @@ async function pullGacha(count) {
   if (p.coins < cost) { Sound.play('error'); return toast(`Necesitas ${cost} fichas.`, 'warning'); }
   if (DEX_SIZE - p.collection.length < count) return toast('No quedan suficientes Pokémon por descubrir.', 'warning');
   App.gachaBusy = true;
-  let results = [];
+  let results = [], shinyNow = [];
   if (App.account === GUEST_ID) {
     p.coins -= cost;
     for (let i = 0; i < count; i++) {
@@ -704,7 +704,9 @@ async function pullGacha(count) {
       if (!id) break;
       p.collection.push(id);
       results.push(id);
+      if (Meta.rollShiny()) { Meta.ensure(p).shiny.push(id); shinyNow.push(id); }
     }
+    Meta.track(p, 'pulls', results.length, false);
     results.forEach(id => { if (p.team.length < TEAM_SIZE && !p.team.includes(id)) p.team.push(id); });
     p.recentPulls = [...results.slice().reverse(), ...p.recentPulls].slice(0, 12);
     p.stats.pulls += results.length;
@@ -714,6 +716,7 @@ async function pullGacha(count) {
     const data = await commit('gacha', { count });
     if (!data) { App.gachaBusy = false; renderGacha(); return; }
     results = data.results;
+    shinyNow = data.shiny || [];
   }
   renderHeader();
   renderGacha();
@@ -729,7 +732,7 @@ async function pullGacha(count) {
     const addedToTeam = results.filter(id => App.profile.team.includes(id));
     showReveal(results, {
       kicker: count === 1 ? 'NUEVO REGISTRO' : `${results.length} NUEVOS REGISTROS`,
-      title: count === 1 ? `¡${dex(results[0]).name}!` : '¡Invocación múltiple!',
+      title: shinyNow.length ? `¡${shinyNow.map(id => dex(id).name).join(' y ')} variocolor!` : count === 1 ? `¡${dex(results[0]).name}!` : '¡Invocación múltiple!',
       note: addedToTeam.length ? `${addedToTeam.map(id => dex(id).name).join(', ')} ${addedToTeam.length > 1 ? 'se han unido' : 'se ha unido'} a tu equipo porque tenías huecos libres.` : 'Puedes añadirlos al equipo desde la pantalla Equipo.'
     });
     checkAchievements();
@@ -773,6 +776,7 @@ function renderProgress() {
     const right = claimable ? `<button class="btn btn-primary btn-small ach-claim" data-claim="${a.id}">Reclamar +${a.reward} ✦</button>` : `<em>${done ? '✓ Cobrado' : `+${a.reward} ✦`}</em>`;
     return `<div class="achievement${done ? ' done' : ''}${claimable ? ' claimable' : ''}"><span class="ach-icon">${done ? a.icon : '?'}</span><span><b>${a.name}</b><small>${a.text}</small></span>${right}</div>`;
   }).join('');
+  Meta.renderDexGoals();
   $('#dex-count').textContent = `${p.collection.length}/${DEX_SIZE}`;
   const collection = new Set(p.collection);
   $('#dex-grid').innerHTML = POKEDEX.map(d => {
