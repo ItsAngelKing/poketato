@@ -99,6 +99,23 @@ data/saves/*.json    progreso de cada entrenador
 
 ## Limitaciones conocidas
 
+## Comandos de administrador (ventana del servidor)
+
+Escribe en la ventana negra del servidor y pulsa Enter. Solo puede usarlos quien tiene acceso a ese ordenador: no hay forma de hacerlo desde la web. Los cambios van directos al guardado, sin pasar por las comprobaciones del juego.
+
+| Comando | Qué hace |
+|---|---|
+| `ayuda` | Lista los comandos |
+| `usuarios` | Lista las cuentas (y cuáles están baneadas) |
+| `perfil Ash` | Fichas, Pokémon y mejor oleada de una cuenta |
+| `banear Ash usar trucos` | Impide entrar y cierra sus sesiones (el motivo es opcional y se le muestra) |
+| `desbanear Ash` | Le deja volver a entrar |
+| `fichas Ash 500` | Suma fichas (`-500` para quitar) |
+| `pokemon Ash 150` | Le da un Pokémon por su número (`todos` para los 151) |
+| `nivel Ash 150 30` | Pone el nivel de un Pokémon que ya tenga (1-30) |
+
+El jugador ve los cambios en su siguiente acción o al recargar la página.
+
 ## Seguridad (anti-trampas)
 
 Con cuenta, el navegador **no puede escribir su progreso**: solo pide acciones (`/api/game/...`) y el servidor las comprueba y aplica.

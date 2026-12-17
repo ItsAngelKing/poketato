@@ -106,6 +106,9 @@ public class PoketatoServer {
         server.createContext("/", PoketatoServer::handle);
         server.setExecutor(Executors.newFixedThreadPool(16));
         server.start();
+        Thread consoleThread = new Thread(PoketatoServer::console, "consola");
+        consoleThread.setDaemon(true);
+        consoleThread.start();
 
         String shownHost = host.equals("0.0.0.0") ? "localhost" : host;
         System.out.println();
@@ -259,6 +262,7 @@ public class PoketatoServer {
         synchronized (LOCK) { u = user(key); }
         if (u == null) throw new ApiError(404, "No existe ninguna cuenta con ese nombre.");
         if (bool(u, "needsPasswordSetup")) throw new ApiError(409, "Esta cuenta necesita configurar una contraseña nueva.");
+        checkBan(u);
         if (!verify(password, (String) u.get("salt"), (String) u.get("passwordHash"))) {
             fail(ip);
             throw new ApiError(401, "Contraseña incorrecta.");
@@ -468,6 +472,7 @@ public class PoketatoServer {
             long expires = ((Number) s.get("expires")).longValue();
             String key = (String) s.get("user");
             if (expires < System.currentTimeMillis() || user(key) == null) throw new ApiError(401, "Tu sesión ha caducado. Vuelve a entrar.");
+            checkBan(user(key));
             return key;
         }
     }
@@ -1105,6 +1110,119 @@ public class PoketatoServer {
     static Map<String, Object> loadProfile(String key) {
         Path file = saveFile(key);
         return Game.normalize(Files.exists(file) ? readMap(file) : null);
+    }
+
+    /* ======================================================================
+       Consola del administrador (la ventana negra del servidor)
+       Solo la usa quien tiene acceso al ordenador del servidor: no hay ninguna
+       ruta web para esto. Los cambios se escriben directamente en el guardado,
+       así que no pasan por las comprobaciones del juego.
+       ====================================================================== */
+    static void checkBan(Map<String, Object> u) {
+        if (u.get("banned") instanceof String reason) throw new ApiError(403, "Tu cuenta está baneada" + (reason.isEmpty() ? "." : ": " + reason));
+    }
+
+    static void console() {
+        java.io.BufferedReader in = new java.io.BufferedReader(new java.io.InputStreamReader(System.in, StandardCharsets.UTF_8));
+        System.out.println("  Consola lista. Escribe 'ayuda' para ver los comandos.");
+        while (true) {
+            String line;
+            try { line = in.readLine(); } catch (IOException e) { return; }
+            if (line == null) return;   // sin consola (servicio en segundo plano)
+            line = line.trim();
+            if (line.isEmpty()) continue;
+            try { System.out.println("  " + command(line.split("\\s+", 4)).replace("\n", "\n  ")); }
+            catch (ApiError e) { System.out.println("  Error: " + e.getMessage()); }
+            catch (NumberFormatException e) { System.out.println("  Error: eso no es un número."); }
+            catch (Exception e) { System.out.println("  Error: " + e); }
+        }
+    }
+
+    static String command(String[] a) throws IOException {
+        String cmd = a[0].toLowerCase();
+        if (cmd.equals("ayuda")) return String.join("\n",
+            "usuarios                         lista las cuentas",
+            "perfil <nombre>                  fichas, Pokémon y estado de una cuenta",
+            "banear <nombre> [motivo]         impide entrar y cierra sus sesiones",
+            "desbanear <nombre>",
+            "fichas <nombre> <cantidad>       suma fichas (negativo para quitar)",
+            "pokemon <nombre> <número|todos>  da un Pokémon (o los 151)",
+            "nivel <nombre> <número> <nivel>  pone el nivel de un Pokémon que tenga (1-30)");
+        synchronized (LOCK) {
+            if (cmd.equals("usuarios")) {
+                StringBuilder sb = new StringBuilder(users.size() + " cuentas:");
+                users.forEach((k, v) -> { Map<String, Object> u = user(k); sb.append("\n").append(u.get("username")).append(" (").append(u.get("role")).append(")").append(u.get("banned") != null ? " BANEADA" : ""); });
+                return sb.toString();
+            }
+            if (!Set.of("perfil", "banear", "desbanear", "fichas", "pokemon", "nivel").contains(cmd)) throw new ApiError(404, "Comando desconocido. Escribe 'ayuda'.");
+            if (a.length < 2) throw new ApiError(400, "Falta el nombre. Escribe 'ayuda'.");
+            String key = a[1].toLowerCase();
+            Map<String, Object> u = user(key);
+            if (u == null) throw new ApiError(404, "No existe la cuenta " + a[1] + ".");
+            String name = (String) u.get("username");
+            switch (cmd) {
+                case "banear" -> {
+                    if (key.equals(ADMIN_KEY)) throw new ApiError(400, "El administrador principal no se puede banear.");
+                    String reason = a.length > 2 ? String.join(" ", java.util.Arrays.copyOfRange(a, 2, a.length)) : "";
+                    u.put("banned", reason);
+                    writeUsers();
+                    removeSessionsOf(key, null);
+                    writeSessions();
+                    Game.RUNS.remove(key);
+                    return name + " baneado" + (reason.isEmpty() ? "." : " (" + reason + ").");
+                }
+                case "desbanear" -> {
+                    if (u.remove("banned") == null) return name + " no estaba baneado.";
+                    writeUsers();
+                    return name + " desbaneado.";
+                }
+            }
+            Map<String, Object> p = loadProfile(key);
+            List<Integer> collection = Game.list(p, "collection");
+            String result;
+            switch (cmd) {
+                case "perfil" -> {
+                    return name + ": " + Game.coins(p) + " fichas, " + collection.size() + "/" + Game.dexSize + " Pokémon, mejor oleada " + p.get("bestWave")
+                        + (u.get("banned") != null ? ", BANEADO" : "");
+                }
+                case "fichas" -> {
+                    long amount = Long.parseLong(arg(a, 2));
+                    Game.addCoins(p, amount);
+                    result = name + " tiene ahora " + Game.coins(p) + " fichas.";
+                }
+                case "pokemon" -> {
+                    int added = 0;
+                    if (arg(a, 2).equalsIgnoreCase("todos")) {
+                        for (int id = 1; id <= Game.dexSize; id++) if (!collection.contains(id)) { collection.add(id); added++; }
+                    } else {
+                        int id = Integer.parseInt(arg(a, 2));
+                        if (!Game.validId(id)) throw new ApiError(400, "Número de Pokémon no válido (1-" + Game.dexSize + ").");
+                        if (!collection.contains(id)) { collection.add(id); added++; }
+                    }
+                    result = name + " recibe " + added + " Pokémon nuevos (" + collection.size() + "/" + Game.dexSize + ").";
+                }
+                case "nivel" -> {
+                    int id = Integer.parseInt(arg(a, 2));
+                    int level = Integer.parseInt(arg(a, 3));
+                    if (!collection.contains(id)) throw new ApiError(400, name + " no tiene ese Pokémon.");
+                    if (level < 1 || level > Game.MAX_LEVEL) throw new ApiError(400, "El nivel va de 1 a " + Game.MAX_LEVEL + ".");
+                    Map<String, Object> e = new LinkedHashMap<>();
+                    e.put("level", (long) level); e.put("xp", 0L);
+                    Game.levels(p).put(String.valueOf(id), e);
+                    result = "Pokémon " + id + " de " + name + " a nivel " + level + ".";
+                }
+                default -> throw new ApiError(404, "Comando desconocido. Escribe 'ayuda'.");
+            }
+            Game.unlock(p);
+            writeAtomic(saveFile(key), Json.write(p));
+            log("Consola: " + String.join(" ", a));
+            return result + " Lo verá al hacer su siguiente acción o al recargar.";
+        }
+    }
+
+    static String arg(String[] a, int i) {
+        if (a.length <= i) throw new ApiError(400, "Faltan datos. Escribe 'ayuda'.");
+        return a[i];
     }
 
     static void gameAction(HttpExchange ex, String action) throws IOException {
