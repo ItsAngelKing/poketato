@@ -6,9 +6,7 @@
 
 const SAVE_KEY = 'poketato-save-v1';
 const ACCOUNTS_KEY = 'poketato-accounts-v1';
-const LAST_USER_KEY = 'poketato-last-user';
 const ADMIN_USERNAME = 'its_angel_king';
-const ADMIN_DISPLAY = 'Its_Angel_King';
 const GUEST_ID = '__guest';
 
 const STARTERS = [1, 4, 7, 25, 39, 133];
@@ -87,13 +85,6 @@ const ATTACK_STYLES = {
             tech: 'Resonancia',  techText: r => `Radio ${Math.round(95 * (1 + r * 0.14))} px` }
 };
 
-/* Líneas de mejora de cada Pokémon en el Centro Pokémon (entre oleadas). */
-const POKEMON_TRACKS = [
-  { id: 'power', icon: '✹', name: 'Daño',      max: 10, base: 10, text: '+18 % de daño en esta partida' },
-  { id: 'speed', icon: '➤', name: 'Velocidad', max: 8,  base: 12, text: '+12 % de cadencia' },
-  { id: 'tech',  icon: '✦', name: 'Técnica',   max: 5,  base: 18, text: 'Mejora su estilo de ataque' }
-];
-const trackCost = (track, rarity, rank) => Math.round(track.base * RARITIES[rarity].cost * (rank + 1) * (1 + rank * 0.15));
 
 /* Estadísticas de un aliado según rareza, nivel permanente y mejoras de la partida. */
 function allyStats(id, permLevel = 1, ranks = { power: 0, speed: 0, tech: 0 }, trained = lineRank(id)) {

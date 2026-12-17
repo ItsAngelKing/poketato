@@ -256,9 +256,9 @@ const Engine = (() => {
     $('#boss-bar').hidden = true;
     updateTouchUi();
     renderHudTeam();
-    nextWave(run);
-    $('#countdown').hidden = false;
-    $('#countdown-number').textContent = ARENAS[run.arena].name;
+    /* Preparación: con un solo Pokémon, la tienda se abre antes de la oleada 1 */
+    run.countdown = 0;
+    openShop(run);
     cancelAnimationFrame(frame);
     run.lastTime = performance.now();
     frame = requestAnimationFrame(loop);
@@ -879,7 +879,7 @@ const Engine = (() => {
   }
 
   /* ---------------------------------------------------------------- Centro Pokémon */
-  const START_MP = 20;
+  const START_MP = 30;   // para comprar un Pokémon en la preparación
   function openShop(run) {
     /* Lo que quede en el suelo se recoge solo */
     run.gems.forEach(g => addMp(run, Math.max(1, Math.round(g.value * mpMultiplier(run)))));
@@ -909,6 +909,11 @@ const Engine = (() => {
     run.waveBreak = 0;
     $('#shop-overlay').hidden = true;
     Sound.play('click');
+    if (run.wave === 0) {
+      run.countdown = 1.8;
+      $('#countdown').hidden = false;
+      $('#countdown-number').textContent = ARENAS[run.arena].name;
+    }
     nextWave(run);
     run.lastTime = performance.now();
   }
@@ -927,10 +932,10 @@ const Engine = (() => {
 
   function renderShop(run) {
     const next = run.wave + 1;
-    $('#shop-kicker').textContent = `OLEADA ${run.wave} SUPERADA`;
+    $('#shop-kicker').textContent = run.wave ? `OLEADA ${run.wave} SUPERADA` : `PREPARACIÓN · ${ARENAS[run.arena].name.toUpperCase()}`;
     $('#shop-sub').textContent = isBossWave(next)
       ? '¡Cuidado! En la próxima oleada aparece un jefe. Prepárate bien.'
-      : 'Gasta tus MP en mejorar a tu equipo antes de la siguiente oleada.';
+      : 'Compra Pokémon (dos iguales evolucionan) y mejora al entrenador.';
     $('#shop-mp').textContent = run.mp;
     $('#shop-earned').textContent = `+${run.mpWave} esta oleada`;
     $('#shop-next').textContent = run.mode === 'challenge' ? `Siguiente: oleada ${next} de ${CHALLENGE_WAVES}${isBossWave(next) ? ' · ¡JEFE!' : ''}` : `Siguiente: oleada ${next}${isBossWave(next) ? ' · ¡JEFE!' : ''}`;
