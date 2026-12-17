@@ -105,9 +105,15 @@ function persist() { Store.saveGuest(App.profile); }
 /* Guarda un cambio. Invitado: en este navegador. Cuenta: el servidor comprueba la
    acción y su perfil sustituye al local, así que el navegador no puede inventarse
    fichas, Pokémon ni niveles. Devuelve la respuesta del servidor ({} si es invitado). */
-async function commit(action, body = {}) {
-  if (App.account === GUEST_ID) { persist(); return {}; }
+let commitQueue = Promise.resolve();
+function commit(action, body = {}) {
+  if (App.account === GUEST_ID) { persist(); return Promise.resolve({}); }
   const account = App.account;
+  const result = commitQueue.then(() => (App.account === account ? sendCommit(action, body, account) : null));
+  commitQueue = result.catch(() => {});
+  return result;
+}
+async function sendCommit(action, body, account) {
   try {
     const data = await Store.act(action, body);
     if (App.account === account) { App.profile = data.profile; renderHeader(); if (!App.run) renderView(); }

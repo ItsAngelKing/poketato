@@ -89,6 +89,14 @@ class Client:
         return self.call('GET', '/profile')[1]['profile']
 
 
+def static(server, path):
+    try:
+        with urllib.request.urlopen(f'http://127.0.0.1:{server.port}{path}') as r:
+            return r.status
+    except urllib.error.HTTPError as e:
+        return e.code
+
+
 def check(name, ok, detail=''):
     print(('  OK    ' if ok else '  FALLA ') + name + ('' if ok else f'  ->  {detail}'))
     if not ok:
@@ -111,6 +119,12 @@ def main():
         check('entrenar una línea que no tiene', a.post('/game/train', {'root': 147})[0] == 400)
         check('acción sin sesión', Client(server).post('/game/daily')[0] == 401)
         check('las fichas no han cambiado', a.profile()['coins'] == coins)
+
+        print('Archivos privados (deben dar 404):')
+        for path in ('/data/users.json', '/DATA/users.json', '/Data/sessions.json', '/SERVER/PoketatoServer.java',
+                     '/Tools/probar-servidor.py', '/.git/config', '/.GIT/config', '/js/../data/users.json'):
+            check(path, static(server, path) == 404, static(server, path))
+        check('el juego sí se sirve', static(server, '/js/data.js') == 200)
 
         print('Reglas:')
         status, d = a.post('/game/daily')
@@ -168,6 +182,8 @@ def main():
         print('Baneos:')
         server.console('banear jugador1 usar trucos')
         check('baneado: pierde la sesión', a.post('/game/daily')[0] in (401, 403))
+        status, d = a.post('/auth/login', {'username': 'jugador1', 'password': 'otra-clave-mala'})
+        check('baneado: con contraseña mala no se revela el baneo', status == 401 and 'trucos' not in d.get('error', ''), d)
         status, d = a.post('/auth/login', {'username': 'jugador1', 'password': 'clave-de-prueba-1'})
         check('baneado: no puede entrar y ve el motivo', status == 403 and 'usar trucos' in d.get('error', ''), d)
         server.console('desbanear jugador1')

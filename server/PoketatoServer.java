@@ -279,12 +279,12 @@ public class PoketatoServer {
         synchronized (LOCK) { u = user(key); }
         if (u == null) throw new ApiError(404, "No existe ninguna cuenta con ese nombre.");
         if (bool(u, "needsPasswordSetup")) throw new ApiError(409, "Esta cuenta necesita configurar una contraseña nueva.");
-        checkBan(u);
         if (!verify(password, (String) u.get("salt"), (String) u.get("passwordHash"))) {
             fail(ip);
             throw new ApiError(401, "Contraseña incorrecta.");
         }
         FAILS.remove(ip);
+        checkBan(u);   // después de la contraseña: el motivo solo lo ve el dueño de la cuenta
         synchronized (LOCK) {
             u.put("lastLogin", now());
             writeUsers();
@@ -472,6 +472,8 @@ public class PoketatoServer {
                     sendJson(ex, 200, Map.of("ok", true, "code", code));
                 }
                 case "DELETE " -> {
+                    Game.RUNS.remove(target);
+                    writeRuns();
                     users.remove(target);
                     writeUsers();
                     removeSessionsOf(target, null);
@@ -606,13 +608,22 @@ public class PoketatoServer {
         String method = ex.getRequestMethod();
         if (!method.equals("GET") && !method.equals("HEAD")) throw new ApiError(405, "Método no permitido.");
         if (path.equals("/") || path.isEmpty()) path = "/index.html";
-        Path file = root.resolve(path.substring(1)).normalize();
-        if (!file.startsWith(root) || !Files.isRegularFile(file)) { notFound(ex); return; }
-        Path rel = root.relativize(file);
+        /* La ruta real del disco (toRealPath) da el nombre con sus mayúsculas de verdad: en Windows,
+           /DATA/users.json abre data/users.json y sin esto se saltaría la lista de carpetas ocultas.
+           También descarta enlaces que apunten fuera del juego. */
+        Path file;
+        try {
+            Path asked = root.resolve(path.substring(1)).normalize();
+            if (!asked.startsWith(root) || !Files.isRegularFile(asked)) { notFound(ex); return; }
+            file = asked.toRealPath();
+        } catch (IOException | java.nio.file.InvalidPathException e) { notFound(ex); return; }
+        Path realRoot = root.toRealPath();
+        if (!file.startsWith(realRoot)) { notFound(ex); return; }
+        Path rel = realRoot.relativize(file);
         for (Path part : rel) {
             if (part.toString().startsWith(".")) { notFound(ex); return; }
         }
-        if (rel.getNameCount() > 0 && HIDDEN_DIRS.contains(rel.getName(0).toString())) { notFound(ex); return; }
+        if (rel.getNameCount() > 0 && HIDDEN_DIRS.contains(rel.getName(0).toString().toLowerCase())) { notFound(ex); return; }
         ex.getResponseHeaders().set("Cache-Control", "no-cache");
         /* Revalidación: si el navegador ya tiene esta versión, responde 304 sin reenviar el archivo. */
         long modified = Files.getLastModifiedTime(file).toMillis() / 1000 * 1000;
