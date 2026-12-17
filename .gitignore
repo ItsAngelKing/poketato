@@ -2,6 +2,8 @@
 data/
 # Copia de la versión anterior
 _respaldo_v1/
+# Java portátil que descarga iniciar-servidor.bat
+jdk/
 
 # Configuración local del editor
 .claude/

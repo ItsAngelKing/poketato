@@ -19,6 +19,7 @@ const GACHA_MULTI_COST = 540;
 const MAX_POKEMON_LEVEL = 30;
 const CHALLENGE_WAVES = 20;
 const DAILY_REWARD = 80;
+const START_COINS = 300;
 const WAVE_COINS = wave => Math.min(40, 8 + wave * 1.2);   // por oleada superada (con tope para Sin límite)
 const END_COINS = { victory: 200, perWave: 4 };
 

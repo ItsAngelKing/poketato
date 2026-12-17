@@ -94,7 +94,8 @@ function formatTime(seconds) {
 }
 const fmt = n => Math.round(n).toLocaleString('es');
 /* Fecha local (no UTC): la recompensa diaria se renueva a la medianoche del jugador. */
-const todayKey = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+/* Fecha de hoy en Madrid (AAAA-MM-DD), igual que el servidor, para la recompensa diaria */
+const todayKey = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
 
 /* ---------------------------------------------------------------------------
    Guardado, fichas y logros
@@ -831,6 +832,11 @@ async function renderAdmin() {
       pending.hidden = false;
       pending.textContent = account.setupCode ? `Contraseña pendiente · código ${account.setupCode}` : 'Contraseña pendiente';
     }
+    if (typeof account.banned === 'string') {
+      const pending = row.querySelector('.pending');
+      pending.hidden = false;
+      pending.textContent = `Baneado${account.banned ? ` · ${account.banned}` : ''}`;
+    }
     const actions = row.querySelector('.row-actions');
     if (account.isSelf || account.isMain) {
       actions.innerHTML = `<span class="muted">${account.isSelf ? 'Tu cuenta' : 'Admin principal (protegido)'}</span>`;
@@ -840,6 +846,12 @@ async function renderAdmin() {
           await Store.adminSetRole(account.key, account.role === 'admin' ? 'user' : 'admin');
           toast(`${account.username} ahora es ${account.role === 'admin' ? 'usuario' : 'administrador'}.`, 'success');
         })),
+        typeof account.banned === 'string'
+          ? adminButton('Desbanear', () => adminRun(async () => { await Store.adminUnban(account.key); toast(`${account.username} puede volver a entrar.`, 'success'); }))
+          : adminButton('Banear', () => {
+            const reason = prompt(`Motivo del baneo de ${account.username} (opcional; se le mostrará):`, '');
+            if (reason !== null) adminRun(async () => { await Store.adminBan(account.key, reason); toast(`${account.username} baneado.`, 'success'); });
+          }, true),
         adminButton('Restablecer contraseña', () => adminResetPassword(account)),
         adminButton('Eliminar', () => confirmDialog({
           title: `¿Eliminar a ${account.username}?`,

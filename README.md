@@ -4,7 +4,7 @@ Supervivencia Pokémon en el navegador. Las cuentas y las partidas se guardan en
 
 ## Requisitos
 
-Java 17 o superior (`java -version`).
+Java 17 o superior. Si no lo tienes, `iniciar-servidor.bat` descarga una copia portátil (~190 MB, de adoptium.net) en la carpeta `jdk/` la primera vez. Esa carpeta no se sube a GitHub.
 
 ## Sin internet
 
@@ -49,14 +49,16 @@ En el otro dispositivo, entra en `http://IP-DE-TU-PC:8080`. Para ver la IP, ejec
 data/users.json      cuentas (contraseñas cifradas con PBKDF2)
 data/sessions.json   sesiones abiertas
 data/saves/*.json    progreso de cada entrenador
+data/partidas.json   partidas en curso (sobreviven a un reinicio)
+data/copias/*.zip    copias de seguridad automáticas
 ```
 
-**Copia de seguridad:** copia la carpeta `data/`. Para restaurar, detén el servidor, reemplaza la carpeta y vuelve a arrancarlo.
+**Copias de seguridad:** el servidor guarda una al arrancar y otra cada 24 horas en `data/copias/` (se conservan las 14 últimas). Para hacer una al momento, escribe `copia` en la ventana del servidor. Para restaurar: detén el servidor, descomprime el `.zip` dentro de `data/` y vuelve a arrancarlo. Lo más seguro es copiar también `data/copias/` a otro disco o a la nube de vez en cuando.
 
 ## Gestión de cuentas
 
 - **Contraseña olvidada:** un administrador pulsa *Restablecer contraseña* en el panel Admin y recibe un código de 6 letras. El jugador entra con su nombre, escribe el código y elige una contraseña nueva. No pierde el progreso.
-- **Partidas antiguas guardadas en el navegador:** al crear o abrir una cuenta sin progreso en el servidor, el juego ofrece subir la partida antigua.
+- **Banear:** en el panel Admin, botón *Banear* (pide un motivo opcional, que el jugador verá) y *Desbanear*. También desde la ventana del servidor (ver abajo).
 
 ## Pasarlo al VPS (Linux)
 
@@ -106,6 +108,7 @@ Escribe en la ventana negra del servidor y pulsa Enter. Solo puede usarlos quien
 | Comando | Qué hace |
 |---|---|
 | `ayuda` | Lista los comandos |
+| `copia` | Hace ahora una copia de seguridad |
 | `usuarios` | Lista las cuentas (y cuáles están baneadas) |
 | `perfil Ash` | Fichas, Pokémon y mejor oleada de una cuenta |
 | `banear Ash usar trucos` | Impide entrar y cierra sus sesiones (el motivo es opcional y se le muestra) |
@@ -122,10 +125,19 @@ Con cuenta, el navegador **no puede escribir su progreso**: solo pide acciones (
 
 - **Fichas, invocaciones, recompensa diaria, logros, entrenamiento, evoluciones y equipo:** los decide el servidor. La suerte de las invocaciones también.
 - **Partidas:** se abren en el servidor. Cada oleada superada se valida: en orden, sin ir más rápido de lo posible y con topes de bajas y fichas recogidas. Las fichas y la experiencia del final las calcula el servidor.
-- Las reglas del servidor leen la Pokédex de `js/data.js`. Si cambias precios o recompensas en `js/data.js`, cámbialos también en la clase `Game` de `server/PoketatoServer.java`.
+- **Una sola fuente de reglas:** el servidor lee de `js/data.js` la Pokédex, los precios, las recompensas y los niveles. Si cambias un número allí, el servidor lo usa al reiniciarse. Si cambias una de las pocas fórmulas que repite (fichas por oleada, coste de entrenamiento, experiencia por nivel, enemigos por oleada o Fortuna), el servidor **no arranca** y te dice cuál actualizar en la clase `Game`.
+- **Dos dispositivos a la vez:** si empiezas una partida en otro dispositivo o pestaña, la anterior deja de contar y avisa de por qué.
+
+## Pruebas automáticas
+
+```
+python tools/probar-servidor.py
+```
+
+Arranca el servidor con datos temporales (no toca `data/`) y comprueba 33 casos: trampas, reglas, partidas, reinicios, consola, copias y baneos. Pásalo después de cambiar el servidor o `js/data.js`.
 
 ## Limitaciones conocidas
 
 - El combate se juega en el navegador: un tramposo experto aún podría ganar oleadas sin jugarlas, pero solo a la velocidad normal del juego y con las fichas normales de cada oleada.
-- El modo invitado guarda en el navegador y no está protegido (solo afecta a ese navegador).
-- Una partida en curso se pierde si el servidor se reinicia.
+- El modo invitado guarda en el navegador y no está protegido (solo afecta a ese navegador). Por eso su progreso no se puede pasar a una cuenta.
+- La web no trae HTTPS propio: para abrirla a internet hace falta un proxy con HTTPS (ver *Pasarlo al VPS*). El servidor avisa al arrancar si está abierto a otros equipos sin él.

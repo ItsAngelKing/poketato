@@ -46,7 +46,7 @@ const Store = (() => {
 
   function defaultProfile() {
     return {
-      collection: [...STARTERS], team: [...STARTERS], coins: 300, bestWave: 0, totalWaves: 0,
+      collection: [...STARTERS], team: [...STARTERS], coins: START_COINS, bestWave: 0, totalWaves: 0,
       settings: defaultSettings(), levels: {},
       stats: { runs: 0, wins: 0, kills: 0, bosses: 0, evolutions: 0, playTime: 0, synergy: 0, pulls: 0 },
       achievements: [], lastDaily: null, seenTutorial: false, recentPulls: [], claimed: [], training: { lines: {} }
@@ -64,7 +64,7 @@ const Store = (() => {
       if (collection.length) profile.collection = collection;
     }
     if (Array.isArray(saved.team)) profile.team = [...new Set(saved.team.filter(id => profile.collection.includes(id)))].slice(0, TEAM_SIZE);
-    profile.coins = Math.max(0, Math.floor(num(saved.coins, 300)));
+    profile.coins = Math.max(0, Math.floor(num(saved.coins, START_COINS)));
     profile.bestWave = num(saved.bestWave, 0);
     profile.totalWaves = num(saved.totalWaves, 0);
     profile.settings = { ...profile.settings, ...(saved.settings || {}) };
@@ -165,6 +165,8 @@ const Store = (() => {
     /* Administración */
     adminUsers: () => Api.get('/admin/users').then(d => d.users),
     adminSetRole: (key, role) => Api.post(`/admin/users/${encodeURIComponent(key)}/role`, { role }),
+    adminBan: (key, reason) => Api.post(`/admin/users/${encodeURIComponent(key)}/ban`, { reason }),
+    adminUnban: key => Api.post(`/admin/users/${encodeURIComponent(key)}/unban`),
     adminReset: key => Api.post(`/admin/users/${encodeURIComponent(key)}/reset`),
     adminDelete: key => Api.del(`/admin/users/${encodeURIComponent(key)}`),
 

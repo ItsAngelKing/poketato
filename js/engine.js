@@ -1121,7 +1121,7 @@ const Engine = (() => {
       const xp = abandoned ? 0 : Math.round(reachedWave * 4 + m.kills * 1.2 + (victory ? 30 : 0));
       return { m, xp, ...grantPokemonXp(m.id, xp) };
     });
-    report(run, 'run-finish', { victory, abandoned, synergy: run.synergy.count, owners: [...byOwner.values()].map(({ m }) => ({ id: m.id, kills: m.kills })) });
+    report(run, 'run-finish', { victory, abandoned, synergy: run.synergy.count, bosses: run.bossesDefeated, time: Math.round(run.time), owners: [...byOwner.values()].map(({ m }) => ({ id: m.id, kills: m.kills })) });
     const unlocked = checkAchievements();
     renderHeader();
     Sound.play(victory ? 'win' : 'lose');

@@ -59,7 +59,7 @@ public class PoketatoServer {
     static final String COOKIE = "poketato_session";
     static final int MAX_FAILS = 10;
     static final long FAIL_WINDOW_MS = 15 * 60 * 1000;
-    static final Set<String> HIDDEN_DIRS = Set.of("data", "server", "tools", "_respaldo_v1");
+    static final Set<String> HIDDEN_DIRS = Set.of("data", "server", "tools", "_respaldo_v1", "jdk");
 
     static final SecureRandom RNG = new SecureRandom();
     static final Object LOCK = new Object();
@@ -69,6 +69,10 @@ public class PoketatoServer {
     static Map<String, Object> users;
     static Map<String, Object> sessions;
     static boolean trustProxy = false, secureCookie = false;
+    static Path runsFile, backupsDir;
+    /* Hora de Madrid para la recompensa diaria y las copias, esté donde esté el servidor */
+    static final java.time.ZoneId ZONE = java.time.ZoneId.of("Europe/Madrid");
+    static final int BACKUPS_KEPT = 14;
 
     /* ======================================================================
        Arranque
@@ -97,8 +101,11 @@ public class PoketatoServer {
         Game.loadDex(root);
         usersFile = dataDir.resolve("users.json");
         sessionsFile = dataDir.resolve("sessions.json");
+        runsFile = dataDir.resolve("partidas.json");
+        backupsDir = dataDir.resolve("copias");
         users = readMap(usersFile);
         sessions = readMap(sessionsFile);
+        Game.loadRuns(readMap(runsFile));
         purgeSessions();
         ensureAdmin(resetAdmin);
 
@@ -106,6 +113,9 @@ public class PoketatoServer {
         server.createContext("/", PoketatoServer::handle);
         server.setExecutor(Executors.newFixedThreadPool(16));
         server.start();
+        /* Copia de seguridad al arrancar y luego cada 24 horas */
+        java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> { Thread t = new Thread(r, "copias"); t.setDaemon(true); return t; })
+            .scheduleAtFixedRate(PoketatoServer::backupQuietly, 0, 24, java.util.concurrent.TimeUnit.HOURS);
         Thread consoleThread = new Thread(PoketatoServer::console, "consola");
         consoleThread.setDaemon(true);
         consoleThread.start();
@@ -122,6 +132,13 @@ public class PoketatoServer {
             System.out.println();
             System.out.println("  >> El administrador " + ADMIN_NAME + " aún no tiene contraseña.");
             System.out.println("  >> Entra con ese nombre y usa este código: " + admin.get("setupCode"));
+        }
+        boolean local = host.equals("127.0.0.1") || host.equals("localhost") || host.equals("::1");
+        if (!local && !secureCookie) {
+            System.out.println();
+            System.out.println("  !! AVISO: el servidor está abierto a otros equipos sin HTTPS.");
+            System.out.println("  !! En tu red de casa vale, pero en internet las contraseñas viajarían sin cifrar.");
+            System.out.println("  !! Para internet: pon delante un proxy con HTTPS y arranca con --trust-proxy --secure-cookie (ver README).");
         }
         System.out.println();
         System.out.println("  Pulsa Ctrl+C para detener el servidor.");
@@ -384,6 +401,7 @@ public class PoketatoServer {
                 row.put("key", entry.getKey());
                 row.put("username", u.get("username"));
                 row.put("role", u.get("role"));
+                row.put("banned", u.get("banned"));
                 row.put("needsPasswordSetup", bool(u, "needsPasswordSetup"));
                 if (bool(u, "needsPasswordSetup")) row.put("setupCode", u.get("setupCode"));
                 row.put("createdAt", u.get("createdAt"));
@@ -421,6 +439,24 @@ public class PoketatoServer {
                     u.put("role", role);
                     writeUsers();
                     log("Rol de " + u.get("username") + " -> " + role);
+                    sendJson(ex, 200, Map.of("ok", true));
+                }
+                case "POST ban" -> {
+                    String reason = str(body(ex), "reason").trim();
+                    if (reason.length() > 120) reason = reason.substring(0, 120);
+                    u.put("banned", reason);
+                    writeUsers();
+                    removeSessionsOf(target, null);
+                    writeSessions();
+                    Game.RUNS.remove(target);
+                    writeRuns();
+                    log("Baneado desde la web: " + u.get("username"));
+                    sendJson(ex, 200, Map.of("ok", true));
+                }
+                case "POST unban" -> {
+                    u.remove("banned");
+                    writeUsers();
+                    log("Desbaneado desde la web: " + u.get("username"));
                     sendJson(ex, 200, Map.of("ok", true));
                 }
                 case "POST reset" -> {
@@ -502,6 +538,8 @@ public class PoketatoServer {
        Límite de intentos fallidos
        ====================================================================== */
     static void checkRate(String ip) {
+        long now = System.currentTimeMillis();
+        if (FAILS.size() > 1000) FAILS.values().removeIf(v -> now - v[1] > FAIL_WINDOW_MS);   // no crece sin límite
         long[] f = FAILS.get(ip);
         if (f != null && System.currentTimeMillis() - f[1] < FAIL_WINDOW_MS && f[0] >= MAX_FAILS) {
             throw new ApiError(429, "Demasiados intentos fallidos. Espera unos minutos y vuelve a probar.");
@@ -707,18 +745,14 @@ public class PoketatoServer {
        Los números deben coincidir con js/data.js.
        ====================================================================== */
     static final class Game {
-        static final int[] STARTERS = {1, 4, 7, 25, 39, 133};
-        static final int TEAM_SIZE = 6, MAX_LEVEL = 30, CHALLENGE_WAVES = 20;
-        static final int GACHA_COST = 120, GACHA_MULTI = 5, GACHA_MULTI_COST = 540, DAILY_REWARD = 80;
-        static final int END_VICTORY = 200, END_PER_WAVE = 4, START_COINS = 300;
-        static final int LINE_MAX = 10, LINE_BASE = 40;
+        /* Todos los números salen de js/data.js al arrancar (una sola fuente de verdad) */
+        static int[] STARTERS;
+        static int TEAM_SIZE, MAX_LEVEL, CHALLENGE_WAVES, GACHA_COST, GACHA_MULTI, GACHA_MULTI_COST, DAILY_REWARD;
+        static int END_VICTORY, END_PER_WAVE, START_COINS, LINE_MAX, LINE_BASE, FORTUNE_MAX, EVOLVE_BASE, EVOLVE_MID;
         static final double FORTUNE_STEP = 0.15;
-        static final int FORTUNE_MAX = 5;
-        static final Map<String, Double> REWARD = Map.of("easy", 0.8, "normal", 1.0, "hard", 1.5);
-        static final Map<String, Integer> WEIGHT = Map.of("common", 55, "uncommon", 28, "rare", 14, "legendary", 3);
-        static final Map<String, Double> RARITY_COST = Map.of("common", 0.7, "uncommon", 0.9, "rare", 1.2, "legendary", 1.6);
+        static final Map<String, Double> REWARD = new LinkedHashMap<>(), RARITY_COST = new LinkedHashMap<>();
+        static final Map<String, Integer> WEIGHT = new LinkedHashMap<>(), LEGACY_TRAINER_BASE = new LinkedHashMap<>();
         static final List<String> RARITY_ORDER = List.of("common", "uncommon", "rare", "legendary");
-        static final Map<String, Integer> LEGACY_TRAINER_BASE = Map.of("health", 40, "armor", 70, "regen", 60, "move", 50, "range", 50, "crit", 70, "magnet", 35, "dash", 60, "startMp", 45, "fortune", 90);
         static final Set<String> BOOL_SETTINGS = Set.of("effects", "sound", "damageNumbers", "showFps", "shake", "haptics");
 
         /* Pokédex: se lee de js/data.js (una sola fuente de verdad) */
@@ -727,8 +761,73 @@ public class PoketatoServer {
         static List<List<Integer>> evolvesTo = new ArrayList<>();
         static int[] evolvesFrom;
 
+        static String js;
+
+        /* Lee "const NOMBRE = ..." de data.js; sin él, el servidor no arranca */
+        static String jsConst(String name) {
+            java.util.regex.Matcher m = Pattern.compile("const " + name + " = ([^;\\n]+);").matcher(js);
+            if (!m.find()) throw new IllegalStateException("No se encontró " + name + " en js/data.js");
+            return m.group(1).trim();
+        }
+        static int jsInt(String name) { return Integer.parseInt(jsConst(name)); }
+        /* Lee "clave: número" dentro de un trozo de texto */
+        static double field(String text, String key) {
+            java.util.regex.Matcher m = Pattern.compile("\\b" + key + ":\\s*([0-9.]+)").matcher(text);
+            if (!m.find()) throw new IllegalStateException("No se encontró " + key + " en js/data.js");
+            return Double.parseDouble(m.group(1));
+        }
+        static String jsBlock(String start) {
+            int a = js.indexOf(start);
+            if (a < 0) throw new IllegalStateException("No se encontró " + start + " en js/data.js");
+            int depth = 0;
+            for (int i = js.indexOf('{', a) >= 0 && js.indexOf('[', a) >= 0 ? Math.min(js.indexOf('{', a), js.indexOf('[', a)) : js.indexOf('{', a); i < js.length(); i++) {
+                char c = js.charAt(i);
+                if (c == '{' || c == '[') depth++;
+                if ((c == '}' || c == ']') && --depth == 0) return js.substring(a, i + 1);
+            }
+            throw new IllegalStateException("Bloque sin cerrar: " + start);
+        }
+        static String line(String block, String start) {
+            int a = block.indexOf(start);
+            if (a < 0) throw new IllegalStateException("No se encontró " + start + " en js/data.js");
+            int b = block.indexOf('\n', a);
+            return block.substring(a, b < 0 ? block.length() : b);
+        }
+
+        /* Fórmulas que el servidor repite: si cambian en el juego, hay que cambiarlas aquí */
+        static final Map<String, String> FORMULAS = Map.of(
+            "js/data.js", "const WAVE_COINS = wave => Math.min(40, 8 + wave * 1.2);",
+            "js/data.js ", "const trainingCost = (base, rank) => Math.round(base * Math.pow(rank + 1, 1.35) / 5) * 5;",
+            "js/ui.js", "const xpForLevel = level => 10 + level * 6;",
+            "js/engine.js", "run.quota = Math.round(8 + run.wave * 3 + Math.max(0, run.wave - 20) * 2);",
+            "js/engine.js ", "const coinMultiplier = run => 1 + (run.upgrades.fortune || 0) * 0.15;");
+
+        static void loadRules(Path root) throws IOException {
+            for (Map.Entry<String, String> f : FORMULAS.entrySet())
+                if (!Files.readString(root.resolve(f.getKey().trim())).contains(f.getValue()))
+                    throw new IllegalStateException("La fórmula ha cambiado en " + f.getKey().trim() + ". Actualiza también la clase Game del servidor:\n    " + f.getValue());
+            js = Files.readString(root.resolve("js/data.js"));
+            STARTERS = java.util.Arrays.stream(jsConst("STARTERS").replaceAll("[\\[\\] ]", "").split(",")).mapToInt(Integer::parseInt).toArray();
+            TEAM_SIZE = jsInt("TEAM_SIZE"); MAX_LEVEL = jsInt("MAX_POKEMON_LEVEL"); CHALLENGE_WAVES = jsInt("CHALLENGE_WAVES");
+            GACHA_COST = jsInt("GACHA_COST"); GACHA_MULTI = jsInt("GACHA_MULTI"); GACHA_MULTI_COST = jsInt("GACHA_MULTI_COST");
+            DAILY_REWARD = jsInt("DAILY_REWARD"); START_COINS = jsInt("START_COINS");
+            String end = jsConst("END_COINS");
+            END_VICTORY = (int) field(end, "victory"); END_PER_WAVE = (int) field(end, "perWave");
+            String line = jsConst("LINE_TRAINING");
+            LINE_MAX = (int) field(line, "max"); LINE_BASE = (int) field(line, "base");
+            String evo = jsConst("EVOLVE_LEVEL");
+            EVOLVE_BASE = (int) field(evo, "b"); EVOLVE_MID = (int) field(evo, "m");
+            FORTUNE_MAX = (int) field(line(jsBlock("const UPGRADES"), "{ id: 'fortune'"), "max");
+            String diff = jsBlock("const DIFFICULTIES");
+            for (String d : List.of("easy", "normal", "hard")) REWARD.put(d, field(line(diff, "  " + d + ":"), "reward"));
+            String rar = jsBlock("const RARITIES");
+            for (String r : RARITY_ORDER) { String l = line(rar, "  " + r + ":"); WEIGHT.put(r, (int) field(l, "weight")); RARITY_COST.put(r, field(l, "cost")); }
+            String legacy = jsConst("LEGACY_TRAINER_BASE");
+            for (String k : List.of("health", "armor", "regen", "move", "range", "crit", "magnet", "dash", "startMp", "fortune")) LEGACY_TRAINER_BASE.put(k, (int) field(legacy, k));
+        }
+
         static void loadDex(Path root) throws IOException {
-            String js = Files.readString(root.resolve("js/data.js"));
+            loadRules(root);
             java.util.regex.Matcher m = Pattern.compile("const DEX_RAW = '([^']+)'").matcher(js);
             if (!m.find()) throw new IllegalStateException("No se encontró DEX_RAW en js/data.js");
             String[] entries = m.group(1).split(";");
@@ -751,7 +850,7 @@ public class PoketatoServer {
         }
 
         static boolean validId(int id) { return id >= 1 && id <= dexSize; }
-        static int evolveLevel(int id) { return stage[id].equals("b") ? 8 : stage[id].equals("m") ? 16 : Integer.MAX_VALUE; }
+        static int evolveLevel(int id) { return stage[id].equals("b") ? EVOLVE_BASE : stage[id].equals("m") ? EVOLVE_MID : Integer.MAX_VALUE; }
         static int lineRoot(int id) { while (evolvesFrom[id] != 0) id = evolvesFrom[id]; return id; }
         static int lineSize(int root) { int n = 0; List<Integer> q = new ArrayList<>(List.of(root)); while (!q.isEmpty()) { n++; q.addAll(evolvesTo.get(q.remove(0))); } return n; }
         static long trainingCost(double base, int rank) { return Math.round(base * Math.pow(rank + 1, 1.35) / 5) * 5; }
@@ -928,11 +1027,35 @@ public class PoketatoServer {
             long coins;
         }
         static final Map<String, Run> RUNS = new ConcurrentHashMap<>();
+
+        /* Las partidas en curso se guardan en data/partidas.json: sobreviven a un reinicio */
+        static Map<String, Object> runsToJson() {
+            Map<String, Object> out = new LinkedHashMap<>();
+            RUNS.forEach((k, r) -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("id", r.id); m.put("mode", r.mode); m.put("difficulty", r.difficulty); m.put("team", r.team);
+                m.put("started", r.started); m.put("lastWave", r.lastWave); m.put("wave", r.wave); m.put("kills", r.kills); m.put("coins", r.coins);
+                out.put(k, m);
+            });
+            return out;
+        }
+        static void loadRuns(Map<String, Object> saved) {
+            long dayAgo = System.currentTimeMillis() - 24L * 3600 * 1000;
+            saved.forEach((k, v) -> {
+                Map<String, Object> m = map(v);
+                Run r = new Run();
+                r.id = String.valueOf(m.get("id")); r.mode = String.valueOf(m.get("mode")); r.difficulty = String.valueOf(m.get("difficulty"));
+                r.team = ids(m.get("team")); r.started = num(m.get("started"), 0); r.lastWave = num(m.get("lastWave"), 0);
+                r.wave = (int) num(m.get("wave"), 0); r.kills = (int) num(m.get("kills"), 0); r.coins = num(m.get("coins"), 0);
+                if (r.lastWave > dayAgo && !r.team.isEmpty() && REWARD.containsKey(r.difficulty)) RUNS.put(k, r);   // las abandonadas hace más de un día se descartan
+            });
+        }
         static final double MIN_SECONDS_PER_ENEMY = 0.08;   // aparecen como mucho 3 enemigos cada 0,28 s
 
         static Run run(String key, Map<String, Object> body) {
             Run r = RUNS.get(key);
-            if (r == null || !r.id.equals(str(body, "runId"))) throw new ApiError(409, "Esta partida ya no está activa en el servidor.");
+            if (r != null && !r.id.equals(str(body, "runId"))) throw new ApiError(409, "Esta partida ya no cuenta: has empezado otra en otro dispositivo o pestaña.");
+            if (r == null) throw new ApiError(409, "Esta partida ya no está activa en el servidor.");
             return r;
         }
         static double coinMult(Run r, Map<String, Object> body) {
@@ -956,7 +1079,7 @@ public class PoketatoServer {
                     p.put("team", team);
                 }
                 case "daily" -> {
-                    String today = java.time.LocalDate.now().toString();
+                    String today = java.time.LocalDate.now(ZONE).toString();
                     if (today.equals(p.get("lastDaily"))) throw new ApiError(409, "Ya recogiste la recompensa de hoy.");
                     p.put("lastDaily", today);
                     addCoins(p, DAILY_REWARD);
@@ -1066,8 +1189,8 @@ public class PoketatoServer {
                     p.put("bestWave", Math.max(num(p.get("bestWave"), 0), reached));
                     addStat(p, "runs", 1);
                     addStat(p, "kills", totalKills);
-                    addStat(p, "bosses", reached / 5);
-                    addStat(p, "playTime", (System.currentTimeMillis() - r.started) / 1000);
+                    addStat(p, "bosses", Math.min(reached / 5, clampInt(num(body.get("bosses"), 0), 0, reached)));
+                    addStat(p, "playTime", Math.min((System.currentTimeMillis() - r.started) / 1000, Math.max(0, num(body.get("time"), 0))));
                     stats(p).put("synergy", Math.max(stat(p, "synergy"), clampInt(num(body.get("synergy"), 0), 0, TEAM_SIZE)));
                     if (victory) addStat(p, "wins", 1);
                     /* Experiencia: solo para Pokémon del equipo con el que empezó la partida */
@@ -1142,6 +1265,7 @@ public class PoketatoServer {
         String cmd = a[0].toLowerCase();
         if (cmd.equals("ayuda")) return String.join("\n",
             "usuarios                         lista las cuentas",
+            "copia                            hace ahora una copia de seguridad",
             "perfil <nombre>                  fichas, Pokémon y estado de una cuenta",
             "banear <nombre> [motivo]         impide entrar y cierra sus sesiones",
             "desbanear <nombre>",
@@ -1149,6 +1273,7 @@ public class PoketatoServer {
             "pokemon <nombre> <número|todos>  da un Pokémon (o los 151)",
             "nivel <nombre> <número> <nivel>  pone el nivel de un Pokémon que tenga (1-30)");
         synchronized (LOCK) {
+            if (cmd.equals("copia")) return "Copia guardada en " + backup();
             if (cmd.equals("usuarios")) {
                 StringBuilder sb = new StringBuilder(users.size() + " cuentas:");
                 users.forEach((k, v) -> { Map<String, Object> u = user(k); sb.append("\n").append(u.get("username")).append(" (").append(u.get("role")).append(")").append(u.get("banned") != null ? " BANEADA" : ""); });
@@ -1169,6 +1294,7 @@ public class PoketatoServer {
                     removeSessionsOf(key, null);
                     writeSessions();
                     Game.RUNS.remove(key);
+                    writeRuns();
                     return name + " baneado" + (reason.isEmpty() ? "." : " (" + reason + ").");
                 }
                 case "desbanear" -> {
@@ -1220,6 +1346,38 @@ public class PoketatoServer {
         }
     }
 
+    static void writeRuns() throws IOException { writeAtomic(runsFile, Json.write(Game.runsToJson())); }
+
+    /* Copia de seguridad: data/copias/poketato-AAAA-MM-DD.zip con cuentas y partidas; se guardan las 14 últimas */
+    static Path backup() throws IOException {
+        Files.createDirectories(backupsDir);
+        Path zip = backupsDir.resolve("poketato-" + java.time.LocalDate.now(ZONE) + ".zip");
+        Path tmp = backupsDir.resolve("en-curso.zip.tmp");
+        synchronized (LOCK) {
+            try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(Files.newOutputStream(tmp))) {
+                List<Path> files = new ArrayList<>(List.of(usersFile, sessionsFile, runsFile));
+                try (var saves = Files.list(savesDir)) { saves.filter(f -> f.toString().endsWith(".json")).forEach(files::add); }
+                for (Path f : files) {
+                    if (!Files.exists(f)) continue;
+                    out.putNextEntry(new java.util.zip.ZipEntry(dataDir.relativize(f).toString().replace('\\', '/')));
+                    out.write(Files.readAllBytes(f));
+                    out.closeEntry();
+                }
+            }
+        }
+        Files.move(tmp, zip, StandardCopyOption.REPLACE_EXISTING);
+        try (var old = Files.list(backupsDir)) {
+            List<Path> all = old.filter(f -> f.getFileName().toString().matches("poketato-\\d{4}-\\d{2}-\\d{2}\\.zip")).sorted().toList();
+            for (int i = 0; i < all.size() - BACKUPS_KEPT; i++) Files.deleteIfExists(all.get(i));
+        }
+        return zip;
+    }
+
+    static void backupQuietly() {
+        try { log("Copia de seguridad: " + backup().getFileName()); }
+        catch (Exception e) { System.err.println("  No se pudo hacer la copia de seguridad: " + e.getMessage()); }
+    }
+
     static String arg(String[] a, int i) {
         if (a.length <= i) throw new ApiError(400, "Faltan datos. Escribe 'ayuda'.");
         return a[i];
@@ -1234,6 +1392,7 @@ public class PoketatoServer {
             Map<String, Object> p = loadProfile(key);
             out = Game.act(key, action, body, p);
             writeAtomic(saveFile(key), Json.write(p));
+            if (action.startsWith("run-") || action.equals("reset")) writeRuns();
             out.put("profile", p);
         }
         sendJson(ex, 200, out);
