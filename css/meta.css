@@ -1,0 +1,94 @@
+/* ==========================================================================
+   12. METAJUEGO
+   Nivel, misiones, racha, colección, clasificación, variocolores, objetos
+   arriesgados, celebraciones y «casi lo consigues». Mismo lenguaje que el
+   resto: esquinas rectas, bordes de 2 px, sombras duras y animación por pasos.
+   ========================================================================== */
+.meta-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 16px; margin: 16px 0; }
+@media (max-width: 760px) { .meta-row { grid-template-columns: 1fr; } }
+.trainer-card .progress-bar { margin: 10px 0 6px; }
+.trainer-card small, #trainer-meta { color: var(--muted); font-size: 13px; }
+
+/* Filas con barra de progreso (misiones) y premio a la derecha */
+.mission-list { display: grid; gap: 8px; margin-top: 10px; }
+.mission { display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: var(--deep); border: 2px solid var(--line); }
+.mission > span { flex: 1; display: grid; gap: 4px; min-width: 0; }
+.mission .progress-bar { height: 6px; border-radius: 0; background: var(--card-2); }
+.mission .progress-bar i { border-radius: 0; }
+.mission small { color: var(--muted); font-size: 12px; }
+.mission em { font-style: normal; font-weight: 800; color: var(--gold-dark); white-space: nowrap; }
+.mission.done { opacity: 0.5; }
+.mission.done em { color: var(--lime); }
+.mission.claimable { border-color: var(--lime); animation: fx-glow-pulse 1.6s ease-in-out infinite; }
+
+/* Racha: 7 casillas */
+.streak { display: flex; gap: 6px; margin: 4px 0 10px; }
+.streak i { display: grid; place-items: center; width: 28px; height: 28px; background: var(--deep); border: 2px solid var(--line); font: 800 12px var(--font-display); font-style: normal; color: var(--muted); }
+.streak i.got { background: var(--lime); border-color: var(--lime); color: var(--on-lime); }
+.streak i.today { border-color: var(--lime); color: var(--lime); animation: meta-blink 1s steps(2) infinite; }
+
+/* Colección: miniaturas de los Pokémon del objetivo */
+.goal-mons { display: flex; flex-wrap: wrap; gap: 2px; margin-top: 4px; }
+.goal-mons i { width: 30px; height: 30px; }
+.goal-mons i img { width: 100%; height: 100%; image-rendering: pixelated; }
+.goal-mons i.missing img { filter: brightness(0) opacity(0.35); }
+
+/* Clasificación */
+.segmented { display: inline-flex; gap: 0; margin-bottom: 14px; background: var(--deep); border: 2px solid var(--line); }
+.segmented-btn { padding: 8px 16px; border: 0; background: none; color: var(--muted); font: 800 14px var(--font-display); cursor: pointer; }
+.segmented-btn:hover { color: var(--ink); }
+.segmented-btn.active { background: var(--lime); color: var(--on-lime); }
+.weekly-card { margin-bottom: 16px; }
+.weekly-card .btn { margin: 10px 6px 0 0; }
+.ranking-list { display: grid; gap: 8px; }
+.rank-row { background: var(--deep); border: 2px solid var(--line); box-shadow: var(--shadow); }
+.rank-row.me { border-color: var(--lime); }
+.rank-row summary { display: flex; align-items: center; gap: 12px; padding: 10px 14px; list-style: none; cursor: pointer; }
+.rank-row summary::-webkit-details-marker { display: none; }
+.rank-row[open] summary { border-bottom: 2px solid var(--line); }
+.rank-pos { display: grid; place-items: center; width: 30px; height: 30px; background: var(--card-2); color: var(--ink); font-family: var(--font-display); }
+.rank-row:nth-child(1) .rank-pos { background: var(--gold); color: var(--on-lime); }
+.rank-row:nth-child(2) .rank-pos { background: #c7ccd1; color: var(--on-lime); }
+.rank-row:nth-child(3) .rank-pos { background: #d39a63; color: var(--on-lime); }
+.rank-name { flex: 1; min-width: 0; overflow: hidden; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.rank-diff, .rank-row summary small { color: var(--muted); font-size: 12px; }
+.rank-wave { color: var(--lime); }
+.rank-detail { display: grid; gap: 8px; padding: 12px 14px; }
+.rank-team, .rank-ups { display: flex; flex-wrap: wrap; gap: 6px; }
+.rank-mon { position: relative; width: 48px; height: 48px; background: var(--card); border: 2px solid var(--line); }
+.rank-mon img { width: 100%; height: 100%; image-rendering: pixelated; }
+.rank-mon em { position: absolute; right: 1px; bottom: -2px; color: var(--gold); font-size: 11px; font-style: normal; }
+.empty-note { padding: 20px; text-align: center; color: var(--muted); background: var(--deep); border: 2px dashed var(--line); }
+
+/* Variocolores: otros colores y contorno dorado de 1 px (sin difuminar) */
+.sprite.shiny, .mon.shiny img { filter: hue-rotate(150deg) saturate(1.35) drop-shadow(1px 0 0 #ffd23f) drop-shadow(-1px 0 0 #ffd23f) drop-shadow(0 1px 0 #ffd23f) drop-shadow(0 -1px 0 #ffd23f); }
+.shiny-chip { background: #ffd23f; color: #16210f; }
+
+/* Objetos arriesgados (en el Centro Pokémon, que es claro): fila entera, como una oferta dorada */
+.relic-offer { grid-column: 1 / -1; align-self: start; display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; color: var(--ink); font: inherit; text-align: left; background: #fdf3d0; border: 3px solid var(--gold); box-shadow: 3px 3px 0 #17201d22; cursor: pointer; transition: transform 0.12s; }
+.relic-offer:hover:not(:disabled) { transform: translateY(-2px); }
+.relic-offer:disabled { opacity: 0.55; cursor: default; }
+.relic-offer > span:nth-child(2) { flex: 1; display: grid; gap: 2px; min-width: 0; }
+.relic-offer b { color: var(--gold-dark); }
+.relic-offer small { color: var(--muted); font-size: 12px; }
+.relic-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; background: var(--gold); color: var(--ink); font-size: 20px; }
+.relic-owned { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--muted); }
+.relic-owned span { margin-right: 10px; font-weight: 800; color: var(--gold-dark); }
+
+/* Celebración de fusiones: tarjeta como las del Centro Pokémon */
+.celebrate { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; pointer-events: none; background: #0a100d99; animation: meta-fade 1.7s steps(8) forwards; }
+.celebrate-card { display: grid; justify-items: center; gap: 6px; padding: 18px 28px; background: #0a100d; color: #eef3e6; border: 4px solid var(--type, #c9f15b); box-shadow: 8px 8px 0 #000a; animation: meta-pop 1.7s steps(10) forwards; }
+.celebrate-card img { width: 120px; height: 120px; image-rendering: pixelated; }
+.celebrate-card b { font: 900 22px var(--font-display); color: #c9f15b; text-align: center; text-shadow: 3px 3px 0 #17201d; }
+.celebrate-card small { color: #ffd23f; font-size: 18px; }
+.celebrate.is-shiny .celebrate-card { border-color: #ffd23f; }
+.celebrate.is-shiny .celebrate-card b::after { content: ' ✧ ¡variocolor!'; color: #ffd23f; }
+
+/* «Casi lo consigues» en la pantalla final */
+.result-almost { display: grid; gap: 4px; margin: 10px 0; font-size: 14px; text-align: left; }
+.result-almost p { margin: 0; padding: 6px 10px; background: #0a100d; border-left: 4px solid #c9f15b; }
+
+@keyframes meta-blink { 50% { border-color: var(--line); color: var(--muted); } }
+@keyframes meta-pop { 0% { transform: scale(0.4); opacity: 0; } 20% { transform: scale(1.08); opacity: 1; } 30%, 85% { transform: scale(1); opacity: 1; } 100% { opacity: 0; } }
+@keyframes meta-fade { 0% { opacity: 0; } 15%, 80% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .streak i.today, .mission.claimable, .celebrate, .celebrate-card { animation: none; } }

@@ -141,13 +141,38 @@ Con cuenta, el navegador **no puede escribir su progreso**: solo pide acciones (
 - **Una sola fuente de reglas:** el servidor lee de `js/data.js` la Pokédex, los precios, las recompensas y los niveles. Si cambias un número allí, el servidor lo usa al reiniciarse. Si cambias una de las pocas fórmulas que repite (fichas por oleada, coste de entrenamiento, experiencia por nivel, enemigos por oleada o Fortuna), el servidor **no arranca** y te dice cuál actualizar en la clase `Game`.
 - **Dos dispositivos a la vez:** si empiezas una partida en otro dispositivo o pestaña, la anterior deja de contar y avisa de por qué.
 
+## Estructura del código
+
+El juego son módulos ES del navegador (`import`/`export`), sin herramienta de compilación: funciona tal cual, también sin internet. Todo arranca en `js/main.js`.
+
+```
+js/
+  data.js          Reglas y números del juego (el servidor también lo lee)
+  main.js          Arranque
+  core/            Estado (App), llamadas al servidor, perfil y sonido
+  app/             Acceso, guía rápida, ajustes y conexión de eventos
+  ui/              Utilidades, guardado, ventanas, cabecera, metajuego y efectos
+    views/         Una pantalla por archivo: inicio, jugar, equipo, gacha...
+  engine/          La partida: inicio, oleadas, bucle, combate, tienda, final, HUD
+    render/        Dibujo en pixel art: capas, mapas, suelo, sprites, efectos
+css/               Un archivo por parte: base, pantallas, partida, tema, móvil, metajuego
+```
+
+Reglas para mantenerlo ordenado:
+
+- Cada archivo importa lo que usa y exporta lo que comparte; nada es global.
+- Una variable que cambian varios módulos va dentro de un objeto (`anim`, `drawState`), porque un `import` no se puede reasignar.
+- Los efectos visuales de los menús (`ui/fx.js`) se llaman desde cada pantalla al terminar de pintarla.
+- Los estilos nuevos usan los tokens del tema (`--card`, `--deep`, `--line`, `--lime`, `--gold`): esquinas rectas, bordes de 2 px y sombras duras.
+- Las pantallas del menú son oscuras; el Centro Pokémon de la partida es claro.
+
 ## Pruebas automáticas
 
 ```
 python tools/probar-servidor.py
 ```
 
-Arranca el servidor con datos temporales (no toca `data/`) y comprueba 33 casos: trampas, reglas, partidas, reinicios, consola, copias y baneos. Pásalo después de cambiar el servidor o `js/data.js`.
+Arranca el servidor con datos temporales (no toca `data/`) y comprueba 55 casos: trampas, reglas, partidas, reinicios, consola, copias y baneos. Pásalo después de cambiar el servidor o `js/data.js`.
 
 ## Limitaciones conocidas
 

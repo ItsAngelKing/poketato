@@ -1,0 +1,83 @@
+/* ==========================================================================
+   CENTRO POKÉMON (entre oleadas)
+   ========================================================================== */
+.hud-mp b { color: #b6e04e; }
+.shop-overlay { align-items: center; }
+.shop {
+  display: flex; flex-direction: column; width: min(980px, 100%); max-height: calc(100dvh - 32px);
+  border-radius: 16px; background: var(--card); box-shadow: 0 20px 60px #0006; overflow: hidden; animation: pop 0.25s ease-out;
+}
+.shop-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; padding: 22px 24px 14px; background: linear-gradient(135deg, #e9f6d2, var(--card) 60%); border-bottom: 1px solid var(--line); }
+.shop-head .eyebrow { margin-bottom: 2px; color: var(--lime-dark); }
+.shop-head h2 { font-size: clamp(30px, 5vw, 42px); line-height: 1; }
+.shop-sub { margin-top: 6px; color: var(--muted); font-size: 14px; }
+.shop-wallet { display: grid; justify-items: end; padding: 10px 16px; border-radius: 12px; background: var(--ink); color: #fff; line-height: 1.05; }
+.shop-wallet small { font-size: 10px; font-weight: 800; letter-spacing: 1px; color: #a9b6a5; }
+.shop-wallet b { font: 900 36px var(--font-display); color: #b6e04e; }
+.shop-wallet span { font-size: 12px; color: #c9d3c4; }
+.shop-tabs { display: flex; gap: 6px; padding: 10px 24px 0; border-bottom: 1px solid var(--line); }
+.shop-tab { padding: 10px 16px; border: 1px solid transparent; border-bottom: 0; border-radius: 10px 10px 0 0; background: none; font-weight: 800; color: var(--muted); cursor: pointer; }
+.shop-tab.active { border-color: var(--line); background: #fff; color: var(--ink); margin-bottom: -1px; }
+.shop-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px 24px; background: #fff; }
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+#shop-team > * { grid-column: 1 / -1; }   /* ofertas, botón y equipo: cada bloque a todo el ancho */
+.shop-card { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-top: 4px solid var(--type, var(--line)); border-radius: var(--radius); background: var(--card); }
+.shop-mon { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 8px; }
+.shop-mon img { width: 52px; height: 52px; border-radius: 8px; background: color-mix(in srgb, var(--type) 18%, #fff); image-rendering: pixelated; }
+.shop-mon b { display: block; font-size: 16px; }
+.shop-mon small { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+.shop-dps { display: grid; justify-items: end; line-height: 1; }
+.shop-dps b { font: 900 24px var(--font-display); }
+.shop-dps small { font-size: 10px; font-weight: 800; letter-spacing: 0.5px; color: var(--muted); }
+.shop-tracks { display: grid; gap: 6px; }
+.shop-trainer { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.shop-hp { grid-column: 1 / -1; font-size: 14px; color: var(--muted); }
+.shop-hp b { color: var(--ink); }
+.shop-buy {
+  display: grid; grid-template-columns: 34px 1fr auto; align-items: center; gap: 10px; width: 100%; padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: 8px; background: #fff; text-align: left; color: var(--ink); cursor: pointer;
+  transition: transform 0.08s, border-color 0.12s, background 0.12s;
+}
+.shop-buy:hover:not(:disabled) { border-color: #9bb563; background: #f6fbe9; transform: translateY(-1px); }
+.shop-buy:active:not(:disabled) { transform: translateY(1px); }
+.shop-buy:focus-visible { outline: 3px solid var(--lime); outline-offset: 1px; }
+.shop-buy:disabled { cursor: default; }
+.shop-buy.is-poor { opacity: 0.55; }
+.shop-buy.is-max { background: #f4f6f1; }
+.shop-buy-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: var(--ink); color: var(--lime); font-size: 17px; }
+.shop-buy-text { display: grid; gap: 2px; min-width: 0; }
+.shop-buy-text b { font-size: 14px; }
+.shop-buy-text small { font-size: 12px; color: var(--muted); }
+.shop-cost { display: grid; justify-items: end; font: 900 20px var(--font-display); line-height: 1; color: var(--ink); }
+.shop-cost small { font: 800 10px var(--font-body); letter-spacing: 0.5px; color: var(--muted); }
+.shop-buy.is-max .shop-cost { font-size: 15px; color: var(--lime-dark); }
+.pips { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 2px; }
+.pips b, .pips span { width: 9px; height: 5px; border-radius: 2px; }
+.pips b { background: var(--lime-dark); }
+.pips span { background: var(--line); }
+.shop-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 14px 24px calc(14px + var(--safe-bottom)); border-top: 1px solid var(--line); background: var(--card); }
+.shop-next { flex: 1; text-align: center; font-weight: 700; color: var(--muted); }
+#potion-button small { margin-left: 6px; }
+@media (max-width: 600px) {
+  .shop-head, .shop-body, .shop-foot { padding-left: 14px; padding-right: 14px; }
+  .shop-tabs { padding: 8px 14px 0; }
+  .shop-grid, .shop-trainer { grid-template-columns: 1fr; }
+  .shop-next { order: -1; flex-basis: 100%; }
+  .shop-foot .btn { flex: 1; }
+}
+
+/* Rendimiento en partida: el desenfoque de fondo (backdrop-filter) se recalcula en
+   cada fotograma sobre el canvas y los GIF animados, y hundía los FPS. Dentro de la
+   arena se sustituye por fondos más opacos. */
+.stage .overlay { backdrop-filter: none; background: #101714c4; }
+.stage .countdown { background: #10171473; }
+.stage .hud-chip { backdrop-filter: none; background: #17201de6; }
+/* Durante la partida, el menú queda oculto del todo: antes seguía maquetándose y
+   animándose (Pokémon flotando con desenfoque) detrás de la arena en cada fotograma. */
+body.playing .app, body.playing .auth { display: none; }
+/* Orden de capas del mundo: suelo < Pokémon < efectos. La capa de sprites aísla sus
+   z-index (que ordenan a los Pokémon por profundidad) para que no tapen al canvas de
+   efectos: proyectiles, barras de vida, oscuridad de la cueva, impulso, textos… */
+.world > #ground { z-index: 0; }
+.world > .sprite-layer { z-index: 1; isolation: isolate; }
+.world > #arena { z-index: 2; }

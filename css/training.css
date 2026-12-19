@@ -1,0 +1,39 @@
+/* ==========================================================================
+   10. ENTRENAMIENTO PERMANENTE (fichas)
+   ========================================================================== */
+.training { margin: 22px 0; padding: 20px; }
+.training-head { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; margin-bottom: 14px; }
+.training-head h2 { margin: 0 0 4px; font-size: 28px; }
+.training-head h2 span { color: var(--lime); }
+.training-head p { margin: 0; max-width: 640px; color: var(--muted, #9fb0a6); font-size: 14px; }
+.training-wallet { padding: 6px 14px; background: var(--deep); border: 2px solid var(--line); font-weight: 800; white-space: nowrap; }
+.training-wallet b { color: #ffd23f; }
+.training-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; }
+.train-item { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; width: 100%; padding: 10px 12px; text-align: left; color: inherit; font: inherit; background: var(--deep); border: 2px solid var(--line); cursor: pointer; transition: transform 0.12s, border-color 0.12s; }
+.train-item:hover:not(:disabled) { border-color: var(--lime); transform: translateY(-2px); }
+.train-item:active:not(:disabled) { transform: scale(0.98); }
+.train-item:disabled { cursor: default; opacity: 0.6; }
+.train-item.maxed { opacity: 1; border-color: #c48a12; }
+.train-icon { display: grid; place-items: center; width: 40px; height: 40px; background: var(--lime); color: var(--on-lime); font-size: 20px; font-weight: 900; }
+.train-text { display: grid; gap: 2px; min-width: 0; }
+.train-text small { font-size: 12px; color: var(--muted, #9fb0a6); }
+.train-text em { font-style: normal; color: var(--lime); }
+.train-pips { display: flex; gap: 3px; margin-top: 3px; }
+.train-pips i { width: 10px; height: 6px; background: var(--line); }
+.train-pips i.on { background: var(--lime); }
+.train-cost { font-weight: 900; color: #ffd23f; white-space: nowrap; }
+.maxed .train-cost { color: #c48a12; }
+.pm-train { display: grid; gap: 6px; margin: 12px 0; }
+.pm-train > small { color: var(--muted, #9fb0a6); }
+@media (max-width: 640px) { .training { padding: 14px; } .training-grid { grid-template-columns: 1fr; } }
+/* Logros con recompensa pendiente */
+.achievement.claimable { border-color: var(--lime); box-shadow: 0 0 0 2px #c9f15b44; animation: fx-glow-pulse 1.6s ease-in-out infinite; }
+.ach-claim { white-space: nowrap; }
+.ach-claim-all { margin-bottom: 10px; }
+@keyframes fx-glow-pulse { 50% { box-shadow: 0 0 0 4px #c9f15b22, 0 0 18px #c9f15b55; } }
+
+/* Contador de FPS (Ajustes → Mostrar FPS) */
+.fps-counter { position: absolute; z-index: 30; top: calc(78px + var(--safe-top)); left: calc(12px + var(--safe-left)); padding: 2px 8px; font: 800 12px var(--font-display, monospace); color: #c9f15b; background: #0a100dcc; border: 2px solid #c9f15b55; pointer-events: none; font-variant-numeric: tabular-nums; }
+.fps-counter[data-level="ok"] { color: #ffd23f; border-color: #ffd23f55; }
+.fps-counter[data-level="bad"] { color: #ed6b55; border-color: #ed6b5555; }
+@media (max-height: 500px) and (orientation: landscape) { .fps-counter { top: calc(52px + var(--safe-top)); } }

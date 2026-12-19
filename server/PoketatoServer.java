@@ -11,7 +11,7 @@
  * Otras opciones: --root <carpeta del juego>, --data <carpeta de datos>,
  *                 --trust-proxy (detrás de nginx/Caddy), --secure-cookie (HTTPS).
  *
- * Sirve el juego (index.html, js/, styles.css) y una API JSON en /api/*.
+ * Sirve el juego (index.html, js/, css/) y una API JSON en /api/*.
  * Guarda todo en la carpeta data/:
  *   data/users.json     cuentas (contraseñas con PBKDF2-SHA256)
  *   data/sessions.json  sesiones activas (solo el hash del token)
@@ -813,9 +813,9 @@ public class PoketatoServer {
         static final Map<String, String> FORMULAS = Map.of(
             "js/data.js", "const WAVE_COINS = wave => Math.min(40, 8 + wave * 1.2);",
             "js/data.js ", "const trainingCost = (base, rank) => Math.round(base * Math.pow(rank + 1, 1.35) / 5) * 5;",
-            "js/ui.js", "const xpForLevel = level => 10 + level * 6;",
-            "js/engine.js", "run.quota = Math.round(8 + run.wave * 3 + Math.max(0, run.wave - 20) * 2);",
-            "js/engine.js ", "const coinMultiplier = run => 1 + (run.upgrades.fortune || 0) * 0.15;");
+            "js/ui/pokemon.js", "const xpForLevel = level => 10 + level * 6;",
+            "js/engine/waves.js", "run.quota = Math.round(8 + run.wave * 3 + Math.max(0, run.wave - 20) * 2);",
+            "js/engine/team.js", "const coinMultiplier = run => 1 + (run.upgrades.fortune || 0) * 0.15;");
 
         static void loadRules(Path root) throws IOException {
             for (Map.Entry<String, String> f : FORMULAS.entrySet())

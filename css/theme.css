@@ -1,0 +1,192 @@
+/* POKETATO · Tema nocturno e interacción de los menús */
+/* ---------------------------------------------------------------- 1. Tema */
+.app, .auth, .modal, .toast-stack {
+  --ink: #eef3e6;
+  --ink-2: #cfd9cb;
+  --muted: #93a399;
+  --muted-2: #66766d;
+  --paper: #0e1512;
+  --card: #16211c;
+  --card-2: #1d2b25;
+  --line: #2c3d35;
+  --line-2: #22322b;
+  --lime-dark: #b6e04e;
+  --gold-dark: #f2c550;
+  --red-dark: #ff8a75;
+  --blue: #8ea8ff;
+  --deep: #0a100d;
+  --on-lime: #16210f;
+  --shadow: 4px 4px 0 #050807;
+  color: var(--ink);
+}
+html body { background: #0b110e !important; background-image: none !important; }
+.auth { background: var(--deep); }
+.auth-panel { background: var(--card); border-right: 4px solid var(--deep); }
+
+:is(.app, .auth, .modal) kbd { background: var(--card-2); border-color: var(--line); color: var(--ink); }
+:is(.app, .auth, .modal) .btn-light { background: var(--card-2); border-color: var(--line); color: var(--ink); box-shadow: 0 3px 0 #050807; }
+:is(.app, .auth, .modal) .btn-light:hover:not(:disabled) { border-color: var(--lime); }
+:is(.app, .auth, .modal) .btn-dark { background: var(--deep); border-color: var(--line); color: var(--ink); box-shadow: 0 3px 0 #000; }
+:is(.app, .auth, .modal) .btn-ghost { color: var(--ink-2); }
+:is(.app, .auth, .modal) .btn-danger-ghost { background: transparent; border-color: #6b2f27; color: var(--red-dark); }
+:is(.app, .auth, .modal) :is(input[type="text"], input[type="password"], input[type="search"], select, .mini-field input) { background: var(--deep); border-color: var(--line); color: var(--ink); }
+:is(.app, .auth, .modal) select option { background: var(--card); color: var(--ink); }
+:is(.app, .auth, .modal) .password-toggle { background: var(--card-2); }
+:is(.app, .auth, .modal) .switch { background: var(--line); }
+:is(.app, .auth, .modal) .switch:checked { background: #84ad31; }
+:is(.app, .auth, .modal) .progress-bar { background: var(--deep); }
+:is(.app, .auth, .modal) .count-pill { background: var(--card-2); }
+
+.topbar { background: #0e1512e8; border-bottom: 2px solid var(--line); }
+.wallet, .icon-button, .account-button, .account-menu, .sync-status { background: var(--card); border-color: var(--line); }
+.account-menu button:hover { background: var(--card-2); }
+.sync-status[data-status="local"] { background: #2a2414; border-color: #5a4a1e; }
+.sync-status[data-status="offline"], .sync-status[data-status="expired"] { background: #2a1714; border-color: #6b2f27; }
+.server-notice { background: #2a2414; }
+.setup-code { background: var(--deep); }
+.toast { background: var(--deep); box-shadow: 0 0 0 2px var(--line), 6px 6px 0 #0008; }
+
+/* Rellenos oscuros del tema claro que ahora van en lima */
+:is(.app, .auth, .modal) :is(.avatar, .card-icon, .step-number, .choice-icon, .help-icon) { background: var(--lime); color: var(--on-lime); }
+.done .ach-icon, .synergy-active .synergy-icon, .daily-card.is-ready .card-icon { color: var(--on-lime); }
+.mon-toggle:hover { color: var(--on-lime); }
+.launch-bar { background: var(--deep); border: 2px solid var(--line); box-shadow: 6px 6px 0 #050807; }
+
+/* Superficies */
+:is(.stat, .shortcut, .choice, .mini-mon, .synergy, .mon-tile, .recent, .achievement, .dex-entry, .reveal-mon, .settings-group, .table-wrap, .card) { background: var(--card); border-color: var(--line); }
+:is(.mon-toggle, .slot-remove) { background: var(--card-2); border-color: var(--line); }
+:is(.stat, .shortcut, .choice, .mon-tile, .card, .mini-mon, .settings-group, .team-slot.filled) { box-shadow: var(--shadow); }
+.choice.active { background: #1f2f17; }
+.daily-card.is-ready { background: linear-gradient(160deg, #22331a, var(--card)); border-color: #5d7d22; }
+.synergy-active, .achievement.done { background: #1c2b17; border-color: #5d7d22; }
+.synergy-warning, .empty-team { background: #2a1714; border-color: #6b2f27; }
+.team-slot.filled { background: linear-gradient(170deg, color-mix(in srgb, var(--type) 32%, #16211c), #16211c 72%); border-color: color-mix(in srgb, var(--type) 60%, #16211c); }
+.slot-index { color: #ffffff40; }
+.mon-tile.in-team { background: linear-gradient(170deg, #22331a, var(--card) 60%); }
+.mon-tile:hover { border-color: color-mix(in srgb, var(--type) 70%, #16211c); }
+.gacha-machine { background: radial-gradient(circle at 50% 30%, #253a22, var(--card) 70%); }
+.gacha-ball { box-shadow: 0 12px 0 #050807, 0 14px 30px #000a; }
+.gacha-shadow { background: #000a; }
+.pm-sprite { background: radial-gradient(circle, color-mix(in srgb, var(--type) 45%, #16211c), color-mix(in srgb, var(--type) 12%, #16211c)); }
+.pm-stats dt { background: var(--card-2); }
+.dex-entry img { filter: brightness(0) invert(1) opacity(0.1); }
+.dex-entry.owned img { filter: none; }
+.hero { box-shadow: 6px 6px 0 #050807; }
+
+@media (max-width: 900px) {
+  .topbar { background: var(--paper); }
+  .nav { background: #0e1512f5; border-top: 2px solid var(--line); }
+  .auth-panel { border-right: 0; }
+}
+
+/* ---------------------------------------------------------------- 2. Fondo animado */
+body:not(.playing)::before {
+  content: ''; position: fixed; inset: -20%; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(circle at 18% 28%, #2d6a3e44, transparent 38%),
+    radial-gradient(circle at 82% 72%, #4a3a7a33, transparent 40%),
+    radial-gradient(circle at 62% 8%, #7a5a2533, transparent 32%);
+  animation: fx-drift 26s ease-in-out infinite alternate;
+}
+body:not(.playing)::after {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image: radial-gradient(#ffffff12 1px, transparent 1.2px);
+  background-size: 16px 16px;
+}
+
+/* ---------------------------------------------------------------- 3. Navegación */
+@media (min-width: 901px) { .nav { position: relative; } }
+.nav-glider {
+  position: absolute; left: 0; top: 0; width: 0; height: 40px; z-index: 0; pointer-events: none;
+  background: var(--lime); box-shadow: 3px 3px 0 #050807; opacity: 0;
+  transition: transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1), width 0.35s cubic-bezier(0.3, 1.5, 0.5, 1), opacity 0.2s;
+}
+.nav-link { z-index: 1; overflow: hidden; }
+.nav.has-glider .nav-link.active { background: transparent; color: var(--on-lime); }
+.nav-link:hover { background: #ffffff0d; }
+.nav-link.active:hover { background: transparent; }
+.nav-link:active .nav-icon { transform: scale(0.8); }
+.nav-icon { transition: transform 0.15s; }
+.nav-link:hover .nav-icon { transform: translateY(-2px) rotate(-8deg); }
+
+/* ---------------------------------------------------------------- 4. Entradas y relieve */
+.fx-enter { animation: fx-in 0.45s cubic-bezier(0.2, 1.2, 0.4, 1) both; animation-delay: calc(var(--fx-i, 0) * 35ms); }
+.stat, .shortcut, .card { position: relative; }
+:is(.mon-tile, .stat, .shortcut, .home-grid .card, .choice, .mini-mon, .team-slot.filled, .achievement, .gacha-side .card) {
+  transition: transform 0.25s ease-out, border-color 0.15s, box-shadow 0.2s;
+}
+:is(.mon-tile, .stat, .shortcut, .home-grid .card, .mini-mon, .team-slot.filled, .achievement, .gacha-side .card)::before {
+  content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; transition: opacity 0.2s;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), #ffffff26, transparent 55%);
+}
+.fx-tilting { transform: perspective(800px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-4px) !important; transition: transform 0.06s linear, border-color 0.15s !important; box-shadow: 8px 10px 0 #050807 !important; z-index: 3; }
+.fx-tilting::before { opacity: 1; }
+.fx-bump { animation: fx-bump 0.4s steps(4); }
+
+/* ---------------------------------------------------------------- 5. Pulsaciones y partículas */
+.btn, .shortcut, .choice { position: relative; overflow: hidden; }
+.fx-ripple { position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; background: #ffffff66; pointer-events: none; animation: fx-ripple 0.5s steps(6) forwards; }
+.fx-layer { position: fixed; inset: 0; z-index: 200; pointer-events: none; overflow: hidden; }
+.fx-p { position: absolute; display: block; box-shadow: 2px 2px 0 #0006; }
+.fx-flash { position: fixed; inset: 0; z-index: 150; pointer-events: none; animation: fx-flash 0.55s ease-out forwards; }
+.fx-shake { animation: fx-shake 0.45s steps(8); }
+.fx-pop { animation: fx-pop 0.4s steps(5); }
+
+/* ---------------------------------------------------------------- 6. Inicio y acceso */
+.hero { --px: 0px; --py: 0px; }
+.hero-tiles { transform: translate(var(--px), var(--py)) scale(1.08); transition: transform 0.35s ease-out; }
+.hero-party { translate: calc(var(--px) * -1.6) calc(var(--py) * -1.6); transition: translate 0.35s ease-out; }
+.hero-content { translate: calc(var(--px) * 0.5) calc(var(--py) * 0.5); transition: translate 0.35s ease-out; }
+.hero-mon { cursor: pointer; transition: background 0.15s; }
+.hero-mon:hover { background: #ffffff40; }
+.fx-hop { animation: fx-hop 0.55s steps(7); }
+.pm-sprite[data-cry] { cursor: pointer; }
+.auth-art { --px: 0px; --py: 0px; }
+.auth-pokeball { translate: var(--px) var(--py); transition: translate 0.4s ease-out; }
+.auth-party { translate: calc(var(--px) * -0.6) calc(var(--py) * -0.6); transition: translate 0.4s ease-out; }
+.stat b { font-variant-numeric: tabular-nums; }
+
+/* ---------------------------------------------------------------- 7. Gacha */
+.gacha-ball { cursor: pointer; transition: filter 0.2s; }
+.gacha-ball:hover { filter: brightness(1.12); }
+.gacha-art.shaking::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 170px; height: 170px; margin: -85px 0 0 -85px;
+  border: 4px dashed var(--lime); border-radius: 50%; pointer-events: none; animation: fx-charge 0.9s steps(9) forwards;
+}
+/* Brillo con box-shadow (sigue la forma redonda); drop-shadow + overflow:hidden se veía cuadrado */
+.gacha-art.shaking .gacha-ball { filter: brightness(1.2); box-shadow: 0 0 0 4px #c9f15b55, 0 0 28px 6px #c9f15b99, 0 12px 0 #050807; }
+.reveal-mon.fx-back { position: relative; cursor: pointer; transition: transform 0.15s; }
+.reveal-mon.fx-back > * { visibility: hidden; }
+.reveal-mon.fx-back::after {
+  content: '?'; position: absolute; inset: 0; display: grid; place-items: center;
+  font: 900 44px var(--font-display); color: var(--on-lime); text-shadow: 2px 2px 0 #fff8;
+  background: linear-gradient(#e96b55 0 45%, #0a100d 45% 55%, #f1efe3 55%);
+  border: 3px solid #0a100d; box-shadow: inset 0 0 0 4px #ffffff22;
+}
+.reveal-mon.fx-back:hover, .reveal-mon.fx-back:focus-visible { transform: translateY(-5px) rotate(-3deg); }
+.reveal-mon.fx-back:hover::after { animation: fx-wobble 0.5s steps(4) infinite; }
+.reveal-mon.fx-flip { animation: fx-flip 0.45s steps(6) both !important; }
+.reveal-grid:not(.multi) .reveal-mon.fx-back { min-width: 200px; min-height: 240px; }
+
+/* ---------------------------------------------------------------- 8. Equipo: arrastrar y soltar */
+.mon-tile[draggable="true"], .team-slot.filled[draggable="true"] { cursor: grab; }
+.fx-dragged { opacity: 0.35; }
+body.fx-dragging .team-slot { outline: 2px dashed #b6e04e88; outline-offset: 3px; animation: fx-blink 0.8s steps(2) infinite; }
+body.fx-dragging-slot #collection-grid { outline: 3px dashed #ff8a7588; outline-offset: 8px; }
+.team-slot.fx-over { outline: 3px solid var(--lime) !important; outline-offset: 3px; transform: scale(1.05); animation: none !important; }
+#collection-grid.fx-over { outline-color: #ff8a75 !important; background: #ff8a7510; }
+.fx-drop-tip { display: block; margin-top: 6px; font-size: 13px; color: var(--lime-dark); }
+
+/* ---------------------------------------------------------------- Animaciones */
+@keyframes fx-in { from { opacity: 0; transform: translateY(14px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes fx-drift { from { transform: translate(0, 0) rotate(0deg); } to { transform: translate(4%, -3%) rotate(6deg); } }
+@keyframes fx-ripple { to { transform: scale(30); opacity: 0; } }
+@keyframes fx-bump { 50% { transform: scale(1.15); } }
+@keyframes fx-hop { 0%, 100% { transform: none; } 30% { transform: translateY(-18px) scale(0.9, 1.1); } 60% { transform: translateY(0) scale(1.15, 0.85); } }
+@keyframes fx-flash { from { opacity: 0.85; } to { opacity: 0; } }
+@keyframes fx-shake { 25% { translate: -6px 2px; } 50% { translate: 5px -3px; } 75% { translate: -3px 1px; } }
+@keyframes fx-pop { 40% { transform: scale(1.1); } }
+@keyframes fx-charge { from { transform: scale(1.6) rotate(0deg); opacity: 0; } 40% { opacity: 1; } to { transform: scale(0.5) rotate(90deg); opacity: 1; } }
+@keyframes fx-flip { 0% { transform: scaleX(1); } 50% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
+@keyframes fx-wobble { 25% { transform: rotate(-4deg); } 75% { transform: rotate(4deg); } }
+@keyframes fx-blink { 50% { outline-color: transparent; } }

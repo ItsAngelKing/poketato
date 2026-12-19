@@ -1,0 +1,35 @@
+/* POKETATO · Pantalla de acceso */
+/* ---------------------------------------------------------------- 3. Acceso */
+.auth { display: none; min-height: 100vh; grid-template-columns: minmax(360px, 520px) 1fr; background: var(--ink); }
+body[data-screen="auth"] .auth { display: grid; }
+body[data-screen="auth"] .app { display: none; }
+.auth-panel { display: flex; flex-direction: column; justify-content: center; padding: clamp(28px, 6vw, 64px); background: var(--card); }
+.auth-panel .brand { margin-bottom: 34px; }
+.auth-panel h1 { font-size: clamp(40px, 5vw, 56px); margin-bottom: 10px; }
+.auth-copy { font-size: 16px; color: var(--muted); margin-bottom: 24px; min-height: 48px; }
+.auth-form { display: grid; gap: 14px; }
+.field { display: grid; gap: 6px; }
+.field label { font-size: 14px; font-weight: 800; }
+.field-hint { font-size: 13px; color: var(--muted); }
+.hint-login { color: var(--lime-dark); font-weight: 700; }
+.hint-register { color: var(--blue); font-weight: 700; }
+.hint-setup { color: var(--gold-dark); font-weight: 700; }
+.password-field { position: relative; }
+.password-field input { padding-right: 84px; }
+.password-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); min-height: 34px; padding: 0 12px; border: 0; border-radius: 5px; background: var(--line-2); font-size: 13px; font-weight: 800; }
+.auth-feedback { font-size: 14px; color: var(--red-dark); font-weight: 600; }
+.auth-feedback:empty { display: none; }
+.auth-feedback:not(:empty) { padding: 10px 12px; border-left: 3px solid var(--red); border-radius: 4px; background: #ed6b5514; }
+.auth-submit { margin-top: 4px; }
+.auth-divider { display: flex; align-items: center; gap: 12px; margin: 20px 0; color: var(--muted-2); font-size: 13px; }
+.auth-divider::before, .auth-divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.auth-note { margin-top: 18px; font-size: 13px; color: var(--muted); }
+.auth-art { position: relative; display: grid; place-items: center; overflow: hidden; background: radial-gradient(circle at 50% 45%, #2e4a38, var(--ink) 70%); }
+.auth-orbit { position: absolute; width: min(70%, 560px); aspect-ratio: 1; border: 1px solid #f3f5dc33; border-radius: 50%; }
+.orbit-inner { width: min(48%, 390px); border-style: dashed; animation: spin 40s linear infinite; }
+.auth-pokeball { position: relative; width: min(22%, 170px); aspect-ratio: 1; border: 8px solid #26342c; border-radius: 50%; background: linear-gradient(#e96b55 0 47%, #26342c 47% 53%, #f1efe3 53%); box-shadow: 0 20px 60px #000a; animation: float 3.5s ease-in-out infinite; }
+.auth-pokeball i { position: absolute; left: 50%; top: 50%; width: 30%; aspect-ratio: 1; transform: translate(-50%, -50%); border: 6px solid #26342c; border-radius: 50%; background: #f1efe3; }
+.auth-party { position: absolute; width: min(70%, 560px); aspect-ratio: 1; animation: spin 60s linear infinite; }
+.auth-party span { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px; transform: rotate(calc(var(--i) * 60deg)) translateY(min(-17vw, -250px)) rotate(calc(var(--i) * -60deg)); }
+.auth-party img { width: 100%; height: 100%; animation: spin 60s linear infinite reverse; filter: drop-shadow(0 4px 0 #0005); }
+.auth-art-label { position: absolute; bottom: 28px; color: #e4e9d8; font-size: 12px; font-weight: 700; letter-spacing: 2px; }

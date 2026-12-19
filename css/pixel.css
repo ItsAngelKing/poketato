@@ -1,0 +1,35 @@
+/* ==========================================================================
+   PIXEL ART
+   Una sola rejilla de píxeles (2 px de pantalla por píxel del mundo), sprites a
+   tamaño natural exacto, sin suavizado, y tipografía de píxeles en todo el juego.
+   ========================================================================== */
+:root {
+  --font-display: 'Pixelify Sans', 'Barlow Condensed', Impact, sans-serif;
+  --font-body: 'Pixelify Sans', 'DM Sans', system-ui, sans-serif;
+  --radius: 0px;
+  --radius-sm: 0px;
+}
+img.sprite, .sprite, .hud-mon img, .shop-mon img, .result-mon img { image-rendering: pixelated; }
+.stage canvas { image-rendering: crisp-edges; image-rendering: pixelated; }
+.mon::before { display: none; }                 /* las sombras se pintan en el suelo, en píxeles */
+.mon img { left: 0; transition: opacity 0.15s; image-rendering: pixelated; }
+.mon-member img { filter: none; }
+/* Contorno de 2 px (sin difuminar) para el jefe; rojo cuando se enfurece */
+.mon-boss img { filter: drop-shadow(2px 0 0 #f2c550) drop-shadow(-2px 0 0 #f2c550) drop-shadow(0 2px 0 #f2c550) drop-shadow(0 -2px 0 #f2c550); }
+.mon-boss.enraged img { filter: drop-shadow(2px 0 0 #ed6b55) drop-shadow(-2px 0 0 #ed6b55) drop-shadow(0 2px 0 #ed6b55) drop-shadow(0 -2px 0 #ed6b55); }
+.mon.hit img, .mon-boss.hit img { filter: brightness(2.2) saturate(0.3); }
+.stage .mon-trainer canvas { left: -20px; top: -48px; width: 40px; height: 52px; image-rendering: crisp-edges; image-rendering: pixelated; }
+/* Entradas y muertes en pasos, como animaciones por fotogramas */
+.mon-enemy .mon-body, .mon-boss .mon-body { animation: mon-in 0.4s steps(5) both; }
+.mon.dying .mon-body { animation: mon-out 0.45s steps(6) forwards; }
+.banner, .countdown b { text-shadow: 4px 4px 0 #17201d; }
+/* Paneles con esquinas rectas y sombras duras, estilo 16 bits */
+.stage .hud-chip, .stage .hud-bar .bar, .stage .boss-bar .bar, .stage .hud-mon, .stage .hud-pause,
+.shop, .shop-card, .shop-buy, .shop-buy-icon, .shop-wallet, .shop-tab, .pips b, .pips span,
+.stage .overlay-card, .stage .btn, .dash-button, .toast, .modal-card, .btn {
+  border-radius: 0 !important;
+}
+.stage .hud-chip, .stage .hud-mon { box-shadow: 0 0 0 2px #17201d, 3px 3px 0 2px #0006; }
+.shop, .stage .overlay-card { box-shadow: 0 0 0 4px #17201d, 8px 8px 0 4px #0008; }
+.shop-card { box-shadow: 3px 3px 0 #17201d22; }
+.dash-button { box-shadow: 0 0 0 3px #17201d, 4px 4px 0 3px #0006; }

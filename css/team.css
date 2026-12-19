@@ -1,0 +1,39 @@
+/* POKETATO · Equipo */
+/* ---------------------------------------------------------------- 5. Equipo */
+.team-board { display: grid; gap: 12px; margin-bottom: 34px; }
+.team-slots { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; }
+.team-slot { position: relative; min-height: 150px; border-radius: var(--radius); }
+.team-slot.filled { border: 2px solid color-mix(in srgb, var(--type) 45%, #fff); background: linear-gradient(170deg, color-mix(in srgb, var(--type) 22%, #fff), #fff 70%); }
+.team-slot.empty { display: grid; place-content: center; justify-items: center; border: 2px dashed var(--line); color: var(--muted-2); }
+.empty-plus { font: 900 34px var(--font-display); }
+.team-slot.empty small { font-size: 12px; }
+.slot-main { display: grid; justify-items: center; width: 100%; height: 100%; padding: 10px 6px; border: 0; background: none; text-align: center; }
+.slot-main img { width: 80px; height: 80px; filter: drop-shadow(0 3px 0 #0002); }
+.slot-main b { font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slot-main small { font-size: 12px; color: var(--muted); }
+.slot-index { position: absolute; top: 8px; left: 10px; font: 900 18px var(--font-display); color: #17201d55; }
+.slot-remove { position: absolute; top: 6px; right: 6px; width: 30px; height: 30px; border: 1px solid var(--line); border-radius: 50%; background: #fff; font-size: 18px; line-height: 1; color: var(--muted); }
+.slot-remove:hover { background: var(--red); border-color: var(--red); color: #fff; }
+
+.collection-toolbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.collection-toolbar h2 { font-size: 32px; margin-right: auto; display: flex; align-items: center; gap: 10px; }
+.search-box { position: relative; display: block; width: min(300px, 100%); }
+.search-box span { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 18px; }
+.search-box input { padding-left: 38px; }
+.collection-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.mon-tile { position: relative; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s; }
+.mon-tile:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--type) 60%, #fff); box-shadow: var(--shadow); }
+.mon-tile.in-team { border: 2px solid #84ad31; background: linear-gradient(170deg, #f1f9dc, #fff 60%); }
+.mon-main { display: grid; justify-items: center; gap: 4px; width: 100%; padding: 10px 10px 12px; border: 0; background: none; text-align: center; }
+.mon-top { display: flex; justify-content: space-between; align-items: center; width: 100%; padding-right: 32px; }
+.mon-number { font-size: 11px; font-weight: 700; color: var(--muted-2); }
+.mon-main img { width: 84px; height: 84px; }
+.mon-main b { font-size: 15px; }
+.mon-types { display: flex; gap: 4px; flex-wrap: wrap; justify-content: center; }
+.mon-level { font-size: 12px; color: var(--muted); font-weight: 600; }
+.mon-level em { font-style: normal; color: var(--lime-dark); font-weight: 800; }
+.mon-toggle { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 50%; background: #fff; font-size: 18px; font-weight: 900; line-height: 1; color: var(--lime-dark); }
+.mon-toggle:hover { background: var(--lime); border-color: #9fc43f; }
+.mon-toggle[data-full] { color: var(--muted-2); }
+.in-team .mon-toggle { background: #84ad31; border-color: #84ad31; color: #fff; }
+.in-team .mon-toggle:hover { background: var(--red); border-color: var(--red); }

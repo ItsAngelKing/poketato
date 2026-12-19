@@ -1,0 +1,20 @@
+/* POKETATO · Progreso */
+/* ---------------------------------------------------------------- 7. Progreso */
+.progress-layout { display: grid; grid-template-columns: 1fr 1.3fr; gap: 26px; margin-top: 26px; align-items: start; }
+.achievement-list { display: grid; gap: 8px; }
+.achievement { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; opacity: 0.75; }
+.achievement.done { opacity: 1; border-color: #b9d86a; background: #f6fbe6; }
+.ach-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--line-2); font-size: 17px; font-weight: 900; color: var(--muted); flex: none; }
+.done .ach-icon { background: var(--lime); color: var(--ink); }
+.achievement b, .achievement small { display: block; }
+.achievement small { font-size: 13px; color: var(--muted); }
+.achievement em { margin-left: auto; font-style: normal; font-size: 13px; font-weight: 800; color: var(--gold-dark); white-space: nowrap; }
+.done em { color: var(--lime-dark); }
+.dex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); gap: 6px; }
+.dex-entry { display: grid; justify-items: center; padding: 4px 2px; border: 1px solid var(--line-2); border-radius: var(--radius-sm); background: #fff; }
+.dex-entry img { width: 52px; height: 52px; filter: brightness(0) opacity(0.18); }
+.dex-entry small { font-size: 10px; font-weight: 700; color: var(--muted-2); }
+.dex-entry.owned img { filter: none; }
+.dex-entry.owned { border-color: var(--line); }
+.dex-entry.owned:hover { border-color: #9bb563; }
+.dex-entry:disabled { cursor: default; background: transparent; }

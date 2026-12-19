@@ -1,0 +1,35 @@
+/* POKETATO · Terreno y animaciones */
+/* ---------------------------------------------------------------- 11. Terreno */
+.terrain { display: grid; grid-template-columns: repeat(var(--cols, 40), 32px); align-content: start; overflow: hidden; }
+.terrain-tile { position: relative; width: 32px; height: 32px; overflow: hidden; box-shadow: inset 0 0 0 1px #17201d14, inset 2px 2px #ffffff14; }
+.terrain-tile::before { content: ''; position: absolute; }
+.tile-1 { filter: brightness(1.045); }
+.tile-2 { filter: brightness(0.96); }
+.tile-3 { filter: saturate(0.88); }
+.terrain[data-arena="forest"] .terrain-tile { background-color: #85ad62; background-image: linear-gradient(90deg, #739b56 1px, transparent 1px), linear-gradient(#739b56 1px, transparent 1px), linear-gradient(135deg, #9abd72 0 16%, transparent 17%); background-size: 16px 16px, 16px 16px, 32px 32px; }
+.terrain[data-arena="forest"] .feature-grass::before { left: 7px; top: 10px; width: 3px; height: 8px; background: #477d4d; box-shadow: 4px 3px #4f8850, 8px -2px #477d4d, 12px 2px #568d52; }
+.terrain[data-arena="forest"] .feature-flower::before { left: 13px; top: 12px; width: 4px; height: 4px; background: #f4df75; box-shadow: 0 -4px #f7f1cf, 4px 0 #f7f1cf, -4px 0 #f7f1cf, 0 4px #e6a3a0, 1px 5px #477d4d; }
+.terrain[data-arena="forest"] .feature-bush::before { left: 5px; top: 7px; width: 12px; height: 8px; background: #3e754b; box-shadow: 4px -4px #4d8952, 10px 0 #5e9955, 6px 6px #326d48, -3px 4px #609855; }
+.terrain[data-arena="forest"] .feature-leaf::before { left: 8px; top: 11px; width: 5px; height: 4px; background: #b8d779; box-shadow: 5px 3px #4a844b, -4px 5px #598f4c, 7px -5px #649d52; }
+.terrain[data-arena="beach"] .terrain-tile { background-color: #e4cf91; background-image: linear-gradient(90deg, #d9c184 1px, transparent 1px), linear-gradient(#d9c184 1px, transparent 1px), linear-gradient(135deg, #f3e5b3 0 18%, transparent 18%); background-size: 16px 16px, 16px 16px, 32px 32px; }
+.terrain[data-arena="beach"] .feature-shell::before { left: 10px; top: 11px; width: 7px; height: 5px; background: #fff0c4; box-shadow: 0 -3px #f4e4b7, 3px -4px #dcae6c, 6px -2px #efd292, -3px 4px #b58b54, 8px 4px #c79c60; }
+.terrain[data-arena="beach"] .feature-pebble::before { left: 8px; top: 14px; width: 5px; height: 3px; background: #a7a28a; box-shadow: 4px -2px #c5b99b, 12px 6px #9ca194, 15px 4px #d0c29e; }
+.terrain[data-arena="beach"] .feature-tide::before { left: 0; top: 5px; width: 32px; height: 4px; background: #83bfca; box-shadow: 0 4px #a4d5d4, 8px 14px #83bfca, -6px 20px #a4d5d4; }
+.terrain[data-arena="cave"] .terrain-tile { background-color: #626a66; background-image: linear-gradient(135deg, transparent 0 38%, #505a56 39% 44%, transparent 45%), linear-gradient(45deg, transparent 0 60%, #788078 61% 66%, transparent 67%), linear-gradient(90deg, #454f4c 1px, transparent 1px), linear-gradient(#454f4c 1px, transparent 1px); background-size: 32px 32px, 32px 32px, 16px 16px, 16px 16px; }
+.terrain[data-arena="cave"] .feature-rock::before { left: 7px; top: 10px; width: 12px; height: 9px; background: #48514f; box-shadow: 3px -4px #737a73, 9px -2px #535d59, 12px 4px #3d4846, -3px 6px #788079; }
+.terrain[data-arena="cave"] .feature-crystal::before { left: 13px; top: 6px; width: 5px; height: 15px; background: #9bd8c2; clip-path: polygon(50% 0, 100% 32%, 75% 100%, 25% 100%, 0 32%); }
+.terrain[data-arena="cave"] .feature-moss::before { left: 2px; bottom: 5px; width: 12px; height: 4px; background: #527c5c; box-shadow: 7px -3px #699365, 14px 0 #3f694f; }
+
+/* ---------------------------------------------------------------- Animaciones */
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes float { 0%, 100% { transform: translateY(0) rotate(-5deg); } 50% { transform: translateY(-12px) rotate(5deg); } }
+@keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes sparkle { 0%, 100% { opacity: 0.4; transform: scale(0.8) rotate(0); } 50% { opacity: 1; transform: scale(1.2) rotate(20deg); } }
+@keyframes shake { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
+@keyframes wiggle { 0%, 80%, 100% { transform: rotate(0); } 85% { transform: rotate(-12deg); } 90% { transform: rotate(12deg); } 95% { transform: rotate(-6deg); } }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes pop { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes blink { 50% { opacity: 0.55; } }
+@keyframes banner { 0% { opacity: 0; transform: scale(1.4); } 12% { opacity: 1; transform: scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-20px); } }

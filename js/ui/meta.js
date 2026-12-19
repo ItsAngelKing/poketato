@@ -1,11 +1,26 @@
 /* ==========================================================================
+   POKETATO · Metajuego
+   ========================================================================== */
+import { updateSetting } from '../app/settings.js';
+import { Api } from '../core/api.js';
+import { Sound } from '../core/audio.js';
+import { $, $$, App } from '../core/state.js';
+import { DEX_SIZE, DIFFICULTIES, GACHA_COST, GUEST_ID, META, TEAM_SIZE, UPGRADES, dailyMissions, dexGoalIds, dexGoalProgress, isoWeek, madridDate, trainerLevel, trainerTitle, weeklyRule } from '../data.js';
+import { toast } from './dialogs.js';
+import { renderView } from './nav.js';
+import { dex, fmt, spriteImg } from './pokemon.js';
+import { checkAchievements, commit, persist } from './save.js';
+import { rollGacha, showReveal } from './views/gacha.js';
+import { Engine } from '../engine/index.js';
+
+/* ==========================================================================
    POKETATO · Metajuego: misiones diarias, racha, nivel de entrenador,
    variocolores, colección por tramos, reto semanal y clasificación.
    Con cuenta, el servidor decide todo (mismas reglas, META en data.js);
    aquí solo se calcula para el modo invitado y se pinta.
    ========================================================================== */
 
-const Meta = (() => {
+export const Meta = (() => {
   const isGuest = () => App.account === GUEST_ID;
   function yesterday() {
     const d = new Date(`${madridDate()}T12:00:00Z`);

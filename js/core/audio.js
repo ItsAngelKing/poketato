@@ -1,8 +1,13 @@
 /* ==========================================================================
+   POKETATO · Sonido
+   ========================================================================== */
+import { App } from './state.js';
+
+/* ==========================================================================
    POKETATO · Efectos de sonido sintetizados (Web Audio, sin archivos)
    ========================================================================== */
 
-const Sound = (() => {
+export const Sound = (() => {
   let context = null;
   let master = null;
   const lastPlayed = {};

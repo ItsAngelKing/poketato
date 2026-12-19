@@ -17,8 +17,24 @@
   <meta name="format-detection" content="telephone=no" />
   <!-- Todo es local (sin internet): fuentes y Pokémon en assets/, descargados con tools/descargar-recursos.py -->
   <link rel="stylesheet" href="./assets/fonts/fonts.css" />
-  <link rel="stylesheet" href="./styles.css" />
-  <link rel="stylesheet" href="./css/fx.css" />
+  <link rel="stylesheet" href="./css/base.css" />
+  <link rel="stylesheet" href="./css/auth.css" />
+  <link rel="stylesheet" href="./css/layout.css" />
+  <link rel="stylesheet" href="./css/team.css" />
+  <link rel="stylesheet" href="./css/gacha.css" />
+  <link rel="stylesheet" href="./css/progress.css" />
+  <link rel="stylesheet" href="./css/settings.css" />
+  <link rel="stylesheet" href="./css/game.css" />
+  <link rel="stylesheet" href="./css/modals.css" />
+  <link rel="stylesheet" href="./css/terrain.css" />
+  <link rel="stylesheet" href="./css/responsive.css" />
+  <link rel="stylesheet" href="./css/shop.css" />
+  <link rel="stylesheet" href="./css/pixel.css" />
+  <link rel="stylesheet" href="./css/theme.css" />
+  <link rel="stylesheet" href="./css/mobile.css" />
+  <link rel="stylesheet" href="./css/training.css" />
+  <link rel="stylesheet" href="./css/offers.css" />
+  <link rel="stylesheet" href="./css/meta.css" />
 </head>
 <body data-screen="auth" data-view="home">
 
@@ -84,7 +100,7 @@
         <button class="nav-link" data-view="team"><span class="nav-icon" aria-hidden="true">✳</span><span>Equipo</span></button>
         <button class="nav-link" data-view="gacha"><span class="nav-icon" aria-hidden="true">✦</span><span>Gacha</span><i class="nav-badge" id="gacha-badge" hidden></i></button>
         <button class="nav-link" data-view="progress"><span class="nav-icon" aria-hidden="true">▦</span><span>Progreso</span><i class="nav-badge" id="progress-badge" hidden></i></button>
-        <button class="nav-link" data-view="ranking"><span class="nav-icon" aria-hidden="true">♛</span><span>Clasificación</span></button>
+        <button class="nav-link" data-view="ranking"><span class="nav-icon" aria-hidden="true">♛</span><span>Ranking</span></button>
         <button class="nav-link" data-view="settings"><span class="nav-icon" aria-hidden="true">⚙</span><span>Ajustes</span></button>
         <button class="nav-link nav-admin" data-view="admin" id="admin-nav" hidden><span class="nav-icon" aria-hidden="true">◆</span><span>Admin</span></button>
       </nav>
@@ -496,13 +512,6 @@
 
   <div class="toast-stack" id="toast-stack" role="status" aria-live="polite"></div>
 
-  <script src="./js/data.js"></script>
-  <script src="./js/store.js"></script>
-  <script src="./js/audio.js"></script>
-  <script src="./js/ui.js"></script>
-  <script src="./js/meta.js"></script>
-  <script src="./js/engine.js"></script>
-  <script src="./js/fx.js"></script>
-  <script src="./js/main.js"></script>
+  <script type="module" src="./js/main.js"></script>
 </body>
 </html>

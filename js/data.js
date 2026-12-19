@@ -4,38 +4,38 @@
    tabla de tipos, mejoras, logros y constantes de equilibrio.
    ========================================================================== */
 
-const SAVE_KEY = 'poketato-save-v1';
-const ADMIN_USERNAME = 'its_angel_king';
-const GUEST_ID = '__guest';
+export const SAVE_KEY = 'poketato-save-v1';
+export const ADMIN_USERNAME = 'its_angel_king';
+export const GUEST_ID = '__guest';
 
-const STARTERS = [1, 4, 7, 25, 39, 133];
-const TEAM_SIZE = 6;
+export const STARTERS = [1, 4, 7, 25, 39, 133];
+export const TEAM_SIZE = 6;
 /* Economía (fichas). Una partida Normal completa (20 oleadas) da ~750 fichas;
    una derrota en la oleada 8, ~180. Invocar sigue siendo el gasto principal,
    y las mejoras permanentes son el sumidero a largo plazo. */
-const GACHA_COST = 120;
-const GACHA_MULTI = 5;
-const GACHA_MULTI_COST = 540;
-const MAX_POKEMON_LEVEL = 30;
-const CHALLENGE_WAVES = 20;
-const DAILY_REWARD = 80;
-const START_COINS = 300;
-const WAVE_COINS = wave => Math.min(40, 8 + wave * 1.2);   // por oleada superada (con tope para Sin límite)
-const END_COINS = { victory: 200, perWave: 4 };
+export const GACHA_COST = 120;
+export const GACHA_MULTI = 5;
+export const GACHA_MULTI_COST = 540;
+export const MAX_POKEMON_LEVEL = 30;
+export const CHALLENGE_WAVES = 20;
+export const DAILY_REWARD = 80;
+export const START_COINS = 300;
+export const WAVE_COINS = wave => Math.min(40, 8 + wave * 1.2);   // por oleada superada (con tope para Sin límite)
+export const END_COINS = { victory: 200, perWave: 4 };
 
-const ARENAS = {
+export const ARENAS = {
   forest: { name: 'Bosque Verde', short: 'BOSQUE', features: ['grass', 'flower', 'bush', 'leaf'] },
   beach:  { name: 'Playa Celeste', short: 'PLAYA', features: ['shell', 'pebble', 'tide'] },
   cave:   { name: 'Cueva Diglett', short: 'CUEVA', features: ['rock', 'crystal', 'moss'] }
 };
 
-const DIFFICULTIES = {
+export const DIFFICULTIES = {
   easy:   { name: 'Fácil',   hp: 0.75, speed: 0.85, damage: 0.6, reward: 0.8, text: 'Rivales lentos. Ideal para aprender.' },
   normal: { name: 'Normal',  hp: 1,    speed: 1,    damage: 1,   reward: 1,   text: 'La experiencia equilibrada.' },
   hard:   { name: 'Difícil', hp: 1.45, speed: 1.15, damage: 1.35, reward: 1.5, text: 'Rivales duros. +50 % de fichas.' }
 };
 
-const MODES = {
+export const MODES = {
   challenge: { name: 'Reto', icon: '◷', text: `Supera ${CHALLENGE_WAVES} oleadas y derrota al jefe final.` },
   endless:   { name: 'Sin límite', icon: '∞', text: 'Sobrevive todo lo que puedas. Sin final. Cuenta para la clasificación semanal.' },
   daily:     { name: 'Semilla del día', icon: '☀', text: 'La misma partida para todos hoy (mapa, rivales y ofertas). Dificultad Normal, sin final. Tiene su propia clasificación.' },
@@ -48,7 +48,7 @@ const MODES = {
    cuesta más. Así un común bien mejorado sigue siendo útil.
    Rivales: los raros aguantan y golpean más, y sueltan más MP.
    ------------------------------------------------------------------------ */
-const RARITIES = {
+export const RARITIES = {
   common:    { name: 'Común',      weight: 55, color: '#7d8a80', power: 1.00, rate: 1.00, range: 1.00, cost: 0.70, costLabel: 'Barato',
                enemyHp: 1.00, enemyDamage: 1.00, enemySpeed: 1.00, enemyMp: 1, enemySize: 0 },
   uncommon:  { name: 'Poco común', weight: 28, color: '#3f8f6b', power: 1.22, rate: 1.06, range: 1.05, cost: 0.90, costLabel: 'Normal',
@@ -61,20 +61,20 @@ const RARITIES = {
 
 /* Sprites de la partida: pixel art animado de Pokémon Negro/Blanco (los de Showdown
    eran modelos 3D renderizados), con la imagen fija de la misma generación de reserva. */
-const ASSET_BASE = './assets/pokemon';   // local: el juego funciona sin internet
-const SPRITES = {
+export const ASSET_BASE = './assets/pokemon';   // local: el juego funciona sin internet
+export const SPRITES = {
   menu: id => `${ASSET_BASE}/menu/${id}.png`,
   anim: id => `${ASSET_BASE}/anim/${id}.gif`,
   still: id => `${ASSET_BASE}/still/${id}.png`,
   cry: id => `${ASSET_BASE}/cries/${id}.ogg`
 };
 
-const TYPE_NAMES = {normal:'Normal',fire:'Fuego',water:'Agua',electric:'Eléctrico',grass:'Planta',ice:'Hielo',fighting:'Lucha',poison:'Veneno',ground:'Tierra',flying:'Volador',psychic:'Psíquico',bug:'Bicho',rock:'Roca',ghost:'Fantasma',dragon:'Dragón',dark:'Siniestro',steel:'Acero',fairy:'Hada'};
-const TYPE_COLORS = {normal:'#a8a77a',fire:'#ee8130',water:'#6390f0',electric:'#e9c21b',grass:'#7ac74c',ice:'#79cfcb',fighting:'#c22e28',poison:'#a33ea1',ground:'#d9b151',flying:'#a98ff3',psychic:'#f95587',bug:'#a6b91a',rock:'#b6a136',ghost:'#735797',dragon:'#6f35fc',dark:'#705746',steel:'#9f9fbd',fairy:'#d685ad'};
+export const TYPE_NAMES = {normal:'Normal',fire:'Fuego',water:'Agua',electric:'Eléctrico',grass:'Planta',ice:'Hielo',fighting:'Lucha',poison:'Veneno',ground:'Tierra',flying:'Volador',psychic:'Psíquico',bug:'Bicho',rock:'Roca',ghost:'Fantasma',dragon:'Dragón',dark:'Siniestro',steel:'Acero',fairy:'Hada'};
+export const TYPE_COLORS = {normal:'#a8a77a',fire:'#ee8130',water:'#6390f0',electric:'#e9c21b',grass:'#7ac74c',ice:'#79cfcb',fighting:'#c22e28',poison:'#a33ea1',ground:'#d9b151',flying:'#a98ff3',psychic:'#f95587',bug:'#a6b91a',rock:'#b6a136',ghost:'#735797',dragon:'#6f35fc',dark:'#705746',steel:'#9f9fbd',fairy:'#d685ad'};
 
 /* Estilo de ataque según el tipo principal del Pokémon. */
 /* Cada estilo tiene números base y una "Técnica" que se mejora con MP. */
-const ATTACK_STYLES = {
+export const ATTACK_STYLES = {
   bolt:   { name: 'Disparo',    text: 'Proyectil rápido a un objetivo.',         cooldown: 0.85, damage: 3.0, speed: 430, radius: 5,
             tech: 'Ráfaga',      techText: r => `${r * 20} % de probabilidad de disparar dos veces` },
   pierce: { name: 'Perforante', text: 'Atraviesa a varios rivales en línea.',    cooldown: 1.10, damage: 2.7, speed: 470, radius: 6, pierce: 2,
@@ -91,7 +91,7 @@ const ATTACK_STYLES = {
 
 
 /* Estadísticas de un aliado según rareza, nivel permanente y mejoras de la partida. */
-function allyStats(id, permLevel = 1, ranks = { power: 0, speed: 0, tech: 0 }, trained = lineRank(id)) {
+export function allyStats(id, permLevel = 1, ranks = { power: 0, speed: 0, tech: 0 }, trained = 0) {
   const data = POKEDEX[id - 1];
   const rarity = RARITIES[data.rarity];
   const style = ATTACK_STYLES[TYPE_ATTACK[data.types[0]] || 'bolt'];
@@ -99,7 +99,7 @@ function allyStats(id, permLevel = 1, ranks = { power: 0, speed: 0, tech: 0 }, t
   const cooldown = style.cooldown / (rarity.rate * (1 + ranks.speed * 0.12));
   return { damage, cooldown, dps: damage / cooldown, range: 320 * rarity.range };
 }
-const TYPE_ATTACK = {
+export const TYPE_ATTACK = {
   normal:'bolt', flying:'bolt', fairy:'bolt', dark:'bolt',
   water:'pierce', dragon:'pierce', steel:'pierce',
   electric:'chain', psychic:'chain',
@@ -109,7 +109,7 @@ const TYPE_ATTACK = {
 };
 
 /* Tabla de tipos ofensiva: [súper eficaz], [poco eficaz]. Inmunidades = poco eficaz (más amable). */
-const TYPE_CHART = {
+export const TYPE_CHART = {
   normal:   [[], ['rock','steel','ghost']],
   fire:     [['grass','ice','bug','steel'], ['fire','water','rock','dragon']],
   water:    [['fire','ground','rock'], ['water','grass','dragon']],
@@ -131,25 +131,25 @@ const TYPE_CHART = {
 };
 
 /* Pokédex de Kanto: nombre|tipos|etapa (b = básico, m = intermedio, f = final, s = sin evolución, l = legendario). */
-const DEX_RAW = 'bulbasaur|grass,poison|b;ivysaur|grass,poison|m;venusaur|grass,poison|f;charmander|fire|b;charmeleon|fire|m;charizard|fire,flying|f;squirtle|water|b;wartortle|water|m;blastoise|water|f;caterpie|bug|b;metapod|bug|m;butterfree|bug,flying|f;weedle|bug,poison|b;kakuna|bug,poison|m;beedrill|bug,poison|f;pidgey|normal,flying|b;pidgeotto|normal,flying|m;pidgeot|normal,flying|f;rattata|normal|b;raticate|normal|f;spearow|normal,flying|b;fearow|normal,flying|f;ekans|poison|b;arbok|poison|f;pikachu|electric|b;raichu|electric|f;sandshrew|ground|b;sandslash|ground|f;nidoran-f|poison|b;nidorina|poison|m;nidoqueen|poison,ground|f;nidoran-m|poison|b;nidorino|poison|m;nidoking|poison,ground|f;clefairy|fairy|b;clefable|fairy|f;vulpix|fire|b;ninetales|fire|f;jigglypuff|normal,fairy|b;wigglytuff|normal,fairy|f;zubat|poison,flying|b;golbat|poison,flying|f;oddish|grass,poison|b;gloom|grass,poison|m;vileplume|grass,poison|f;paras|bug,grass|b;parasect|bug,grass|f;venonat|bug,poison|b;venomoth|bug,poison|f;diglett|ground|b;dugtrio|ground|f;meowth|normal|b;persian|normal|f;psyduck|water|b;golduck|water|f;mankey|fighting|b;primeape|fighting|f;growlithe|fire|b;arcanine|fire|f;poliwag|water|b;poliwhirl|water|m;poliwrath|water,fighting|f;abra|psychic|b;kadabra|psychic|m;alakazam|psychic|f;machop|fighting|b;machoke|fighting|m;machamp|fighting|f;bellsprout|grass,poison|b;weepinbell|grass,poison|m;victreebel|grass,poison|f;tentacool|water,poison|b;tentacruel|water,poison|f;geodude|rock,ground|b;graveler|rock,ground|m;golem|rock,ground|f;ponyta|fire|b;rapidash|fire|f;slowpoke|water,psychic|b;slowbro|water,psychic|f;magnemite|electric,steel|b;magneton|electric,steel|f;farfetchd|normal,flying|s;doduo|normal,flying|b;dodrio|normal,flying|f;seel|water|b;dewgong|water,ice|f;grimer|poison|b;muk|poison|f;shellder|water|b;cloyster|water,ice|f;gastly|ghost,poison|b;haunter|ghost,poison|m;gengar|ghost,poison|f;onix|rock,ground|s;drowzee|psychic|b;hypno|psychic|f;krabby|water|b;kingler|water|f;voltorb|electric|b;electrode|electric|f;exeggcute|grass,psychic|b;exeggutor|grass,psychic|f;cubone|ground|b;marowak|ground|f;hitmonlee|fighting|s;hitmonchan|fighting|s;lickitung|normal|s;koffing|poison|b;weezing|poison|f;rhyhorn|ground,rock|b;rhydon|ground,rock|f;chansey|normal|s;tangela|grass|s;kangaskhan|normal|s;horsea|water|b;seadra|water|f;goldeen|water|b;seaking|water|f;staryu|water|b;starmie|water,psychic|f;mr-mime|psychic,fairy|s;scyther|bug,flying|s;jynx|ice,psychic|s;electabuzz|electric|s;magmar|fire|s;pinsir|bug|s;tauros|normal|s;magikarp|water|b;gyarados|water,flying|f;lapras|water,ice|s;ditto|normal|s;eevee|normal|b;vaporeon|water|f;jolteon|electric|f;flareon|fire|f;porygon|normal|s;omanyte|rock,water|b;omastar|rock,water|f;kabuto|rock,water|b;kabutops|rock,water|f;aerodactyl|rock,flying|s;snorlax|normal|s;articuno|ice,flying|l;zapdos|electric,flying|l;moltres|fire,flying|l;dratini|dragon|b;dragonair|dragon|m;dragonite|dragon,flying|f;mewtwo|psychic|l;mew|psychic|l';
+export const DEX_RAW = 'bulbasaur|grass,poison|b;ivysaur|grass,poison|m;venusaur|grass,poison|f;charmander|fire|b;charmeleon|fire|m;charizard|fire,flying|f;squirtle|water|b;wartortle|water|m;blastoise|water|f;caterpie|bug|b;metapod|bug|m;butterfree|bug,flying|f;weedle|bug,poison|b;kakuna|bug,poison|m;beedrill|bug,poison|f;pidgey|normal,flying|b;pidgeotto|normal,flying|m;pidgeot|normal,flying|f;rattata|normal|b;raticate|normal|f;spearow|normal,flying|b;fearow|normal,flying|f;ekans|poison|b;arbok|poison|f;pikachu|electric|b;raichu|electric|f;sandshrew|ground|b;sandslash|ground|f;nidoran-f|poison|b;nidorina|poison|m;nidoqueen|poison,ground|f;nidoran-m|poison|b;nidorino|poison|m;nidoking|poison,ground|f;clefairy|fairy|b;clefable|fairy|f;vulpix|fire|b;ninetales|fire|f;jigglypuff|normal,fairy|b;wigglytuff|normal,fairy|f;zubat|poison,flying|b;golbat|poison,flying|f;oddish|grass,poison|b;gloom|grass,poison|m;vileplume|grass,poison|f;paras|bug,grass|b;parasect|bug,grass|f;venonat|bug,poison|b;venomoth|bug,poison|f;diglett|ground|b;dugtrio|ground|f;meowth|normal|b;persian|normal|f;psyduck|water|b;golduck|water|f;mankey|fighting|b;primeape|fighting|f;growlithe|fire|b;arcanine|fire|f;poliwag|water|b;poliwhirl|water|m;poliwrath|water,fighting|f;abra|psychic|b;kadabra|psychic|m;alakazam|psychic|f;machop|fighting|b;machoke|fighting|m;machamp|fighting|f;bellsprout|grass,poison|b;weepinbell|grass,poison|m;victreebel|grass,poison|f;tentacool|water,poison|b;tentacruel|water,poison|f;geodude|rock,ground|b;graveler|rock,ground|m;golem|rock,ground|f;ponyta|fire|b;rapidash|fire|f;slowpoke|water,psychic|b;slowbro|water,psychic|f;magnemite|electric,steel|b;magneton|electric,steel|f;farfetchd|normal,flying|s;doduo|normal,flying|b;dodrio|normal,flying|f;seel|water|b;dewgong|water,ice|f;grimer|poison|b;muk|poison|f;shellder|water|b;cloyster|water,ice|f;gastly|ghost,poison|b;haunter|ghost,poison|m;gengar|ghost,poison|f;onix|rock,ground|s;drowzee|psychic|b;hypno|psychic|f;krabby|water|b;kingler|water|f;voltorb|electric|b;electrode|electric|f;exeggcute|grass,psychic|b;exeggutor|grass,psychic|f;cubone|ground|b;marowak|ground|f;hitmonlee|fighting|s;hitmonchan|fighting|s;lickitung|normal|s;koffing|poison|b;weezing|poison|f;rhyhorn|ground,rock|b;rhydon|ground,rock|f;chansey|normal|s;tangela|grass|s;kangaskhan|normal|s;horsea|water|b;seadra|water|f;goldeen|water|b;seaking|water|f;staryu|water|b;starmie|water,psychic|f;mr-mime|psychic,fairy|s;scyther|bug,flying|s;jynx|ice,psychic|s;electabuzz|electric|s;magmar|fire|s;pinsir|bug|s;tauros|normal|s;magikarp|water|b;gyarados|water,flying|f;lapras|water,ice|s;ditto|normal|s;eevee|normal|b;vaporeon|water|f;jolteon|electric|f;flareon|fire|f;porygon|normal|s;omanyte|rock,water|b;omastar|rock,water|f;kabuto|rock,water|b;kabutops|rock,water|f;aerodactyl|rock,flying|s;snorlax|normal|s;articuno|ice,flying|l;zapdos|electric,flying|l;moltres|fire,flying|l;dratini|dragon|b;dragonair|dragon|m;dragonite|dragon,flying|f;mewtwo|psychic|l;mew|psychic|l';
 
-const SPECIAL_NAMES = { 'nidoran-f': 'Nidoran♀', 'nidoran-m': 'Nidoran♂', 'mr-mime': 'Mr. Mime', farfetchd: "Farfetch'd" };
-const STAGE_RARITY = { b: 'common', s: 'uncommon', m: 'uncommon', f: 'rare', l: 'legendary' };
-const EVOLVE_LEVEL = { b: 8, m: 16 };
+export const SPECIAL_NAMES = { 'nidoran-f': 'Nidoran♀', 'nidoran-m': 'Nidoran♂', 'mr-mime': 'Mr. Mime', farfetchd: "Farfetch'd" };
+export const STAGE_RARITY = { b: 'common', s: 'uncommon', m: 'uncommon', f: 'rare', l: 'legendary' };
+export const EVOLVE_LEVEL = { b: 8, m: 16 };
 
-const POKEDEX = DEX_RAW.split(';').map((entry, index) => {
+export const POKEDEX = DEX_RAW.split(';').map((entry, index) => {
   const [slug, types, stage] = entry.split('|');
   const id = index + 1;
   const name = SPECIAL_NAMES[slug] || slug.charAt(0).toUpperCase() + slug.slice(1);
   const evolvesTo = id === 133 ? [134, 135, 136] : (stage === 'b' || stage === 'm') ? [id + 1] : [];
   return { id, slug, name, types: types.split(','), stage, rarity: STAGE_RARITY[stage], evolvesTo, evolveLevel: EVOLVE_LEVEL[stage] || null };
 });
-const DEX_SIZE = POKEDEX.length;
-const EVOLVES_FROM = {};
+export const DEX_SIZE = POKEDEX.length;
+export const EVOLVES_FROM = {};
 POKEDEX.forEach(p => p.evolvesTo.forEach(target => { EVOLVES_FROM[target] = p.id; }));
 
 /* Mejoras del entrenador en el Centro Pokémon (se pagan con MP). */
-const UPGRADES = [
+export const UPGRADES = [
   { id: 'damage',   icon: '✹', name: 'Daño',          text: '+10 % de daño de todo el equipo',      max: 10, base: 14 },
   { id: 'haste',    icon: '➤', name: 'Cadencia',      text: '+8 % de velocidad de ataque del equipo', max: 6, base: 14 },
   { id: 'health',   icon: '♥', name: 'Vitalidad',     text: '+25 PS máximos y te cura 25 PS',      max: 10, base: 14 },
@@ -166,33 +166,33 @@ const UPGRADES = [
    ENTRENAMIENTO FUERA DE COMBATE (fichas): Daño de una línea evolutiva entera.
    Entrenar a Charmander también mejora a Charmeleon y Charizard.
    ------------------------------------------------------------------------ */
-const LINE_TRAINING = { max: 10, base: 40, step: 0.08 };   // +8 % de daño por rango
-const trainingCost = (base, rank) => Math.round(base * Math.pow(rank + 1, 1.35) / 5) * 5;
+export const LINE_TRAINING = { max: 10, base: 40, step: 0.08 };   // +8 % de daño por rango
+export const trainingCost = (base, rank) => Math.round(base * Math.pow(rank + 1, 1.35) / 5) * 5;
 /* Fichas que costaban las antiguas mejoras permanentes del entrenador (se devuelven) */
-const LEGACY_TRAINER_BASE = { health: 40, armor: 70, regen: 60, move: 50, range: 50, crit: 70, magnet: 35, dash: 60, startMp: 45, fortune: 90 };
+export const LEGACY_TRAINER_BASE = { health: 40, armor: 70, regen: 60, move: 50, range: 50, crit: 70, magnet: 35, dash: 60, startMp: 45, fortune: 90 };
 
 /* ---------------------------------------------------------------------------
    TIENDA DE LA PARTIDA (MP), estilo Brotato
    Ofrece Pokémon de las líneas de tu equipo. Comprar uno que ya tienes los
    fusiona: dos Charmander = un Charmeleon. Las formas finales suben de ★.
    ------------------------------------------------------------------------ */
-const SHOP_SLOTS = 4;
-const MON_PRICE = { common: 18, uncommon: 34, rare: 60, legendary: 95 };
-const monPrice = (id, wave) => Math.round(MON_PRICE[POKEDEX[id - 1].rarity] * (1 + wave * 0.07));
-const rerollCost = (wave, rerolls) => 2 + Math.floor(wave / 2) + rerolls * 2;
-const STAR_MAX = 2;            // ★★ como máximo en formas finales
-const STAR_POWER = 0.3;        // +30 % de daño por ★
-const STAGE_TECH = { b: 0, m: 1, f: 2, s: 1, l: 2 };   // la Técnica del ataque crece al evolucionar
+export const SHOP_SLOTS = 4;
+export const MON_PRICE = { common: 18, uncommon: 34, rare: 60, legendary: 95 };
+export const monPrice = (id, wave) => Math.round(MON_PRICE[POKEDEX[id - 1].rarity] * (1 + wave * 0.07));
+export const rerollCost = (wave, rerolls) => 2 + Math.floor(wave / 2) + rerolls * 2;
+export const STAR_MAX = 2;            // ★★ como máximo en formas finales
+export const STAR_POWER = 0.3;        // +30 % de daño por ★
+export const STAGE_TECH = { b: 0, m: 1, f: 2, s: 1, l: 2 };   // la Técnica del ataque crece al evolucionar
 
-const upgradeCost = (upgrade, rank) => Math.round(upgrade.base * (rank + 1) * (1 + rank * 0.15));
-const potionCost = wave => 12 + wave * 3;
+export const upgradeCost = (upgrade, rank) => Math.round(upgrade.base * (rank + 1) * (1 + rank * 0.15));
+export const potionCost = wave => 12 + wave * 3;
 
 /* ---------------------------------------------------------------------------
    METAJUEGO: misiones diarias, racha, nivel de entrenador, variocolores,
    retos semanales y colección por tramos.
    Está en JSON a propósito: el servidor lo lee tal cual (una sola fuente).
    ------------------------------------------------------------------------ */
-const META = {
+export const META = {
   "missionsPerDay": 3,
   "missions": [
     {"id": "wave6", "text": "Llega a la oleada 6", "kind": "wave", "n": 6, "reward": 60},
@@ -245,9 +245,9 @@ const META = {
 };
 
 /* Fechas del juego: siempre la hora de Madrid, igual que el servidor */
-const madridDate = (d = new Date()) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+export const madridDate = (d = new Date()) => d.toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
 /* Semana ISO (AAAA-Www) de una fecha AAAA-MM-DD */
-function isoWeek(day = madridDate()) {
+export function isoWeek(day = madridDate()) {
   const d = new Date(`${day}T12:00:00Z`);
   const dow = (d.getUTCDay() + 6) % 7;
   d.setUTCDate(d.getUTCDate() - dow + 3);
@@ -257,8 +257,8 @@ function isoWeek(day = madridDate()) {
   return { year, week, key: `${year}-W${String(week).padStart(2, '0')}` };
 }
 /* Hash y sorteo deterministas: el servidor hace exactamente lo mismo */
-function textHash(text) { let h = 0; for (const c of text) h = (Math.imul(h, 31) + c.codePointAt(0)) | 0; return h; }
-function dailyMissions(day = madridDate()) {
+export function textHash(text) { let h = 0; for (const c of text) h = (Math.imul(h, 31) + c.codePointAt(0)) | 0; return h; }
+export function dailyMissions(day = madridDate()) {
   const ids = META.missions.map(m => m.id);
   let x = textHash(`misiones:${day}`) & 0x7fffffff;
   for (let i = ids.length - 1; i > 0; i--) {
@@ -268,27 +268,27 @@ function dailyMissions(day = madridDate()) {
   }
   return ids.slice(0, META.missionsPerDay).map(id => META.missions.find(m => m.id === id));
 }
-const weeklyRule = (week = isoWeek()) => META.weekly[(week.year * 53 + week.week) % META.weekly.length];
-const trainerLevelXp = level => META.trainer.base + (level - 1) * META.trainer.step;
-function trainerLevel(xp) {
+export const weeklyRule = (week = isoWeek()) => META.weekly[(week.year * 53 + week.week) % META.weekly.length];
+export const trainerLevelXp = level => META.trainer.base + (level - 1) * META.trainer.step;
+export function trainerLevel(xp) {
   let level = 1;
   while (level < META.trainer.maxLevel && xp >= trainerLevelXp(level)) { xp -= trainerLevelXp(level); level++; }
   return { level, xp, next: trainerLevelXp(level) };
 }
-const trainerTitle = level => META.titles.filter(t => t.level <= level).pop();
-function dexGoalIds(goal) {
+export const trainerTitle = level => META.titles.filter(t => t.level <= level).pop();
+export function dexGoalIds(goal) {
   if (goal.ids) return goal.ids;
   if (goal.type) return POKEDEX.filter(d => d.types.includes(goal.type)).map(d => d.id);
   return null;
 }
-function dexGoalProgress(goal, collection) {
+export function dexGoalProgress(goal, collection) {
   const ids = dexGoalIds(goal);
   if (!ids) return { have: Math.min(collection.length, goal.count), need: goal.count };
   return { have: ids.filter(id => collection.includes(id)).length, need: ids.length };
 }
 
 /* Logros: comprobados al terminar partidas, invocar o evolucionar. */
-const ACHIEVEMENTS = [
+export const ACHIEVEMENTS = [
   { id: 'first-run',   icon: '▶', name: 'Primer paso',        text: 'Juega tu primera partida.',            reward: 50,  check: s => s.stats.runs >= 1 },
   { id: 'wave-5',      icon: '⚑', name: 'Calentando',          text: 'Llega a la oleada 5.',                 reward: 60,  check: s => s.bestWave >= 5 },
   { id: 'wave-10',     icon: '⚑', name: 'Superviviente',       text: 'Llega a la oleada 10.',                reward: 100, check: s => s.bestWave >= 10 },
@@ -306,7 +306,7 @@ const ACHIEVEMENTS = [
   { id: 'full-team',   icon: '✳', name: 'Sinergia',            text: 'Juega con 3 Pokémon del mismo tipo.',   reward: 60,  check: s => s.stats.synergy >= 3 }
 ];
 
-const TIPS = [
+export const TIPS = [
   'Tu equipo ataca solo: tú solo tienes que moverte y esquivar.',
   'Pulsa ESPACIO (o el botón ⚡ en móvil) para hacer un impulso y atravesar enemigos sin recibir daño.',
   'Los ataques súper eficaces hacen un 60 % más de daño. Mezcla tipos para cubrir más rivales.',
@@ -321,11 +321,10 @@ const TIPS = [
 ];
 
 /* Líneas evolutivas */
-function lineRoot(id) { while (EVOLVES_FROM[id]) id = EVOLVES_FROM[id]; return id; }
-function lineMembers(root) {
+export function lineRoot(id) { while (EVOLVES_FROM[id]) id = EVOLVES_FROM[id]; return id; }
+export function lineMembers(root) {
   const out = [], queue = [root];
   while (queue.length) { const id = queue.shift(); out.push(id); queue.push(...POKEDEX[id - 1].evolvesTo); }
   return out;
 }
-const lineRank = id => (typeof App !== 'undefined' && App.profile && App.profile.training && App.profile.training.lines[lineRoot(id)]) || 0;
-const lineTrainingCost = (root, rank) => trainingCost(LINE_TRAINING.base * RARITIES[POKEDEX[root - 1].rarity].cost * (lineMembers(root).length > 1 ? 1 : 1.5), rank);
+export const lineTrainingCost = (root, rank) => trainingCost(LINE_TRAINING.base * RARITIES[POKEDEX[root - 1].rarity].cost * (lineMembers(root).length > 1 ? 1 : 1.5), rank);

@@ -1,0 +1,33 @@
+/* POKETATO · Gacha */
+/* ---------------------------------------------------------------- 6. Gacha */
+.gacha-layout { display: grid; grid-template-columns: 1.2fr 1fr; gap: 18px; align-items: start; }
+.gacha-machine { display: grid; justify-items: center; gap: 14px; padding: 30px; text-align: center; background: radial-gradient(circle at 50% 30%, #f6fbe6, var(--card) 70%); }
+.gacha-art { position: relative; height: 240px; width: 100%; display: grid; place-items: center; }
+.gacha-ball { position: relative; z-index: 1; width: 150px; height: 150px; border-radius: 50%; overflow: hidden; background: linear-gradient(160deg, #f3785e 0 48%, #28312c 48% 53%, #f8f7ef 53%); border: 5px solid #28312c; box-shadow: 0 12px 0 #aeb9a3, 0 14px 18px #4e604b33; animation: float 3s ease-in-out infinite; }
+.ball-button { position: absolute; left: 50%; top: 50%; width: 42px; height: 42px; transform: translate(-50%, -50%); border: 5px solid #28312c; border-radius: 50%; background: #f8f7ef; box-shadow: inset 0 0 0 4px #dce3d6; }
+.ball-shine { position: absolute; left: 26px; top: 18px; width: 30px; height: 11px; border-radius: 50%; background: #ffffff80; transform: rotate(-38deg); }
+.gacha-shadow { position: absolute; bottom: 22px; width: 140px; height: 16px; border-radius: 50%; background: #67765b33; filter: blur(5px); }
+.gacha-spark { position: absolute; color: #9bad52; font-size: 26px; animation: sparkle 2s ease-in-out infinite; }
+.spark-a { left: 22%; top: 18%; }
+.spark-b { right: 22%; top: 30%; animation-delay: 0.6s; }
+.spark-c { left: 28%; bottom: 22%; animation-delay: 1.2s; font-size: 18px; }
+.gacha-art.shaking .gacha-ball { animation: shake 0.3s linear 3; }
+.gacha-art.shaking .ball-button { background: var(--lime); box-shadow: 0 0 20px var(--lime); }
+.gacha-balance { font-size: 17px; }
+.gacha-balance b { font: 900 28px var(--font-display); }
+.gacha-buttons { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.gacha-side { display: grid; gap: 18px; }
+.odds { display: grid; gap: 10px; }
+.odds-row { display: grid; grid-template-columns: 110px 1fr 48px; align-items: center; gap: 10px; }
+.odds-row small { grid-column: 1 / -1; margin-top: -6px; font-size: 12px; color: var(--muted); }
+.odds-bar { height: 8px; border-radius: 8px; background: var(--line-2); overflow: hidden; }
+.odds-bar i { display: block; height: 100%; border-radius: 8px; }
+.odds-row b { text-align: right; font-size: 14px; }
+.recent-pulls { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.recent { position: relative; aspect-ratio: 1; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; }
+.recent img { width: 100%; height: 100%; }
+.rarity-dot { position: absolute; right: 4px; bottom: 4px; width: 9px; height: 9px; padding: 0; border-radius: 50%; }
+.rarity-dot.rarity-legendary { background: var(--gold); }
+.rarity-dot.rarity-rare { background: var(--blue); }
+.rarity-dot.rarity-uncommon { background: #3f8f6b; }
+.rarity-dot.rarity-common { background: #b4bcb6; }
